@@ -116,7 +116,7 @@ export function AttendancePage() {
     exportTableToPdf({
       title: 'Attendance Summary & Shortage Report',
       subtitle: `Configured Minimum Requirement: ${minThreshold}% · Formula: (Present / Conducted) x 100`,
-      columns: ['SRN', 'Student Name', 'Dept · Sec', 'Conducted', 'Present', 'Absent', 'Attendance %', 'Standing'],
+      columns: ['USN', 'Student Name', 'Dept · Sec', 'Conducted', 'Present', 'Absent', 'Attendance %', 'Standing'],
       rows: filteredSummary.map((r) => [
         r.student_uid,
         r.student_name,
@@ -137,7 +137,7 @@ export function AttendancePage() {
         {
           name: 'Attendance Summary',
           rows: filteredSummary.map((r) => ({
-            SRN: r.student_uid,
+            USN: r.student_uid,
             Student_Name: r.student_name,
             Department: r.department_code,
             Section: r.section_name,
@@ -152,7 +152,7 @@ export function AttendancePage() {
           name: 'Detailed Logs',
           rows: records.map((rec) => ({
             Date: rec.attendance_date,
-            SRN: rec.student_uid,
+            USN: rec.student_uid,
             Student_Name: rec.student_name,
             Subject: `${rec.subject_code} ${rec.subject_name}`,
             Section: rec.section_name,
@@ -261,7 +261,7 @@ export function AttendancePage() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-slate-500">
-                  <th className="py-2.5 px-4 font-medium">SRN</th>
+                  <th className="py-2.5 px-4 font-medium">USN</th>
                   <th className="py-2.5 px-4 font-medium">Student Name</th>
                   <th className="py-2.5 px-4 font-medium">Status</th>
                 </tr>
@@ -337,7 +337,7 @@ export function AttendancePage() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-slate-500">
-                  <th className="py-3 px-4 font-medium">SRN</th>
+                  <th className="py-3 px-4 font-medium">USN</th>
                   <th className="py-3 px-4 font-medium">Student Name</th>
                   <th className="py-3 px-4 font-medium">Dept · Section</th>
                   <th className="py-3 px-4 font-medium text-right">Conducted</th>
@@ -377,7 +377,7 @@ export function AttendancePage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter by SRN, student name, or subject code..."
+                placeholder="Filter by USN, student name, or subject code..."
                 className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm"
               />
             </div>

@@ -190,7 +190,7 @@ export function SubjectsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Subjects &amp; Course Allocations</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {meta?.subjects.length || 0} 5CSE24 courses &amp; labs · Short codes, room allocations, marks distribution &amp; faculty ownership
+            {meta?.subjects.length || 0} 5CSE10 &amp; Semester V courses &amp; labs · Short codes, room allocations, marks distribution &amp; faculty ownership
           </p>
         </div>
         {canEdit && (

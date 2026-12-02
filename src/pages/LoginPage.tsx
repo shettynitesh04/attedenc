@@ -7,9 +7,9 @@ import { apiClient } from '../services/api.ts';
 
 const DEMO_ROLES = [
   { label: 'Super Administrator', email: 'admin@arms-qa.edu', scope: 'Full institutional & QA governance' },
-  { label: 'Department Administrator', email: 'deptadmin@arms-qa.edu', scope: '5CSE24 departments, students, exams & reports' },
-  { label: 'Faculty (Preetheshnaatha S R)', email: 'faculty@arms-qa.edu', scope: '5CSE24 Advisor · ML & MLL attendance & marks' },
-  { label: 'Student (SRN 24SUUBECS1388)', email: 'student@arms-qa.edu', scope: 'NUTHAN GOWDA S P · Personal attendance & marksheets' },
+  { label: 'Department Administrator', email: 'deptadmin@arms-qa.edu', scope: 'CSE, ECE, EEE & ME students, exams & reports' },
+  { label: 'Faculty (Shruthi V Kulkarni)', email: 'faculty@arms-qa.edu', scope: '5CSE10 · ML & MLL attendance & marks' },
+  { label: 'Student (USN 001)', email: 'student@arms-qa.edu', scope: 'Rahul Kumar · Personal attendance & marksheets' },
   { label: 'Software Tester', email: 'tester@arms-qa.edu', scope: 'Test cases, live automation, defects & reports' },
 ];
 

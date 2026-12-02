@@ -268,7 +268,7 @@ export async function executeLiveSuite(params: {
     );
 
     await runHttpTest(
-      'Duplicate SRN student rejected with HTTP 409 Conflict',
+      'Duplicate USN student rejected with HTTP 409 Conflict',
       'HTTP 409 Conflict',
       async () => {
         const existingStu = db

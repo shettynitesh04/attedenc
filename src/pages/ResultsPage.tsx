@@ -144,8 +144,8 @@ export function ResultsPage() {
   const downloadMarksheetPdf = () => {
     exportTableToPdf({
       title: 'Official Examination Result Marksheet',
-      subtitle: isStudent ? `Student: ${user?.fullName}` : '5CSE24 Examination Grade Ledger',
-      columns: ['SRN', 'Student', 'Subject', 'Int/Ext/Asgn/Prac', 'Total', '%', 'Grade', 'Status'],
+      subtitle: isStudent ? `Student: ${user?.fullName}` : 'Semester V Examination Grade Ledger',
+      columns: ['USN', 'Student', 'Subject', 'Int/Ext/Asgn/Prac', 'Total', '%', 'Grade', 'Status'],
       rows: results.map((r) => [
         r.student_uid,
         r.student_name,
@@ -167,7 +167,7 @@ export function ResultsPage() {
           name: 'Subject Results',
           rows: results.map((r) => ({
             Exam: r.examination_title,
-            SRN: r.student_uid,
+            USN: r.student_uid,
             Student_Name: r.student_name,
             Subject_Code: r.subject_code,
             Internal: r.internal_marks,
@@ -184,7 +184,7 @@ export function ResultsPage() {
           name: 'SGPA & Rank',
           rows: leaderboard.map((l) => ({
             Rank: l.rank,
-            SRN: l.student_uid,
+            USN: l.student_uid,
             Student_Name: l.student_name,
             Average_Percentage: l.avg_percentage,
             SGPA: l.sgpa,
@@ -283,7 +283,7 @@ export function ResultsPage() {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-slate-500">
-                <th className="py-3 px-4 font-medium">SRN · Student</th>
+                <th className="py-3 px-4 font-medium">USN · Student</th>
                 <th className="py-3 px-4 font-medium">Subject</th>
                 <th className="py-3 px-4 font-medium text-right">Int</th>
                 <th className="py-3 px-4 font-medium text-right">Ext</th>
@@ -341,7 +341,7 @@ export function ResultsPage() {
               </select>
             </div>
             <div>
-              <label className="block font-medium mb-1">Student (SRN)</label>
+              <label className="block font-medium mb-1">Student (USN)</label>
               <select value={entryForm.student_id} onChange={(e) => setEntryForm({ ...entryForm, student_id: Number(e.target.value) })} className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950">
                 {students.map((st) => <option key={st.id} value={st.id}>{st.student_uid} — {st.full_name}</option>)}
               </select>
@@ -387,7 +387,7 @@ export function ResultsPage() {
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-slate-500">
                   <th className="py-3 px-4 font-medium">Rank</th>
-                  <th className="py-3 px-4 font-medium">SRN · Student</th>
+                  <th className="py-3 px-4 font-medium">USN · Student</th>
                   <th className="py-3 px-4 font-medium text-right">Subjects</th>
                   <th className="py-3 px-4 font-medium text-right">Avg %</th>
                   <th className="py-3 px-4 font-medium text-right">SGPA</th>

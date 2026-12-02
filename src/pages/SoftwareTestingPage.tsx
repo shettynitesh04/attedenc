@@ -46,7 +46,7 @@ const ER_GROUPS = [
   {
     group: 'People, Attendance & Results',
     tables: [
-      { name: 'students', pk: 'id', fk: 'user_id, department_id, course_id, semester_id, section_id', cols: 'student_uid (SRN), full_name, email' },
+      { name: 'students', pk: 'id', fk: 'user_id, department_id, course_id, semester_id, section_id', cols: 'student_uid (USN), full_name, email' },
       { name: 'faculty', pk: 'id', fk: 'user_id, department_id', cols: 'employee_code, full_name, designation' },
       { name: 'subject_assignments', pk: 'id', fk: 'faculty_id, subject_id, section_id, academic_year_id', cols: 'UNIQUE(faculty, subject, section, year)' },
       { name: 'attendance', pk: 'id', fk: 'student_id, subject_id, section_id, faculty_id', cols: 'attendance_date, status, UNIQUE(student, subject, date)' },

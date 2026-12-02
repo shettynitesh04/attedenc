@@ -18,7 +18,7 @@ import { useToast } from '../context/ToastContext.tsx';
 import type { AttendanceSummaryRow, NavPageId, Student } from '../types/index.ts';
 import { Modal } from '../components/Modal.tsx';
 import { StatusIndicator } from '../components/StatusIndicator.tsx';
-import { exportTableToPdf } from '../utils/exportUtils.ts';
+import { exportSheetsToExcel, exportTableToPdf } from '../utils/exportUtils.ts';
 
 interface MetaResponse {
   departments: Array<{ id: number; code: string; name: string }>;
@@ -54,12 +54,15 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [profileData, setProfileData] = useState<StudentProfileData | null>(null);
 
+  const [exportingExcel, setExportingExcel] = useState(false);
+
   const [form, setForm] = useState({
     student_uid: '',
     full_name: '',
     email: '',
     phone: '',
     gender: 'Other',
+    date_of_birth: '2005-05-15',
     department_id: 1,
     course_id: 1,
     semester_id: 1,
@@ -74,6 +77,7 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
     email: '',
     phone: '',
     gender: 'Other',
+    date_of_birth: '2005-05-15',
     department_id: 1,
     course_id: 1,
     semester_id: 1,
@@ -87,7 +91,7 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
     JSON.stringify(
       [
         {
-          student_uid: '24SUUBECS1501',
+          student_uid: '061',
           full_name: 'Riya Deshmukh',
           email: 'riya.d@arms-qa.edu',
           phone: '+91-9900112233',
@@ -165,6 +169,7 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
       email: s.email,
       phone: s.phone || '',
       gender: s.gender || 'Other',
+      date_of_birth: s.date_of_birth || '2005-01-01',
       department_id: s.department_id,
       course_id: s.course_id,
       semester_id: s.semester_id,
@@ -240,12 +245,65 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
     }
   };
 
+  const exportStudentsExcel = async () => {
+    setExportingExcel(true);
+    try {
+      const res = await apiClient.get<{
+        students: Array<{
+          id: number;
+          student_uid: string;
+          full_name: string;
+          email: string;
+          phone: string;
+          department_code: string;
+          semester_name: string;
+          year_label: string;
+          date_of_birth: string;
+          address: string;
+          attendance_pct: number;
+          avg_internal_marks: number;
+          cgpa: number;
+        }>;
+      }>('/students/export');
+
+      exportSheetsToExcel({
+        sheets: [
+          {
+            name: 'Students Directory',
+            colWidths: [12, 22, 10, 28, 18, 13, 13, 10, 14, 34, 14, 15, 10],
+            rows: res.students.map((st) => ({
+              'Student ID': st.id,
+              'Full Name': st.full_name,
+              USN: st.student_uid,
+              Email: st.email,
+              'Phone Number': st.phone || '',
+              Department: st.department_code,
+              Semester: st.semester_name,
+              Year: st.year_label,
+              'Date of Birth': st.date_of_birth || '',
+              Address: st.address || '',
+              Attendance: `${st.attendance_pct}%`,
+              'Internal Marks': st.avg_internal_marks,
+              CGPA: st.cgpa,
+            })),
+          },
+        ],
+        filename: '60_Students_Academic_Records.xlsx',
+      });
+      addToast('success', `Exported ${res.students.length} student records to Excel.`);
+    } catch (err) {
+      addToast('error', err instanceof Error ? err.message : 'Failed to export Excel.');
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   const downloadAcademicReport = (p: StudentProfileData) => {
     exportTableToPdf({
       title: `Academic & Attendance Report — ${p.student.full_name}`,
-      subtitle: `SRN ${p.student.student_uid} · ${p.student.department_name} · Section ${p.student.section_name}`,
+      subtitle: `USN ${p.student.student_uid} · ${p.student.department_name} · Section ${p.student.section_name}`,
       metadata: [
-        { label: 'SRN', value: p.student.student_uid },
+        { label: 'USN', value: p.student.student_uid },
         { label: 'Email', value: p.student.email },
         { label: 'Cumulative SGPA', value: p.sgpa.toFixed(2) },
       ],
@@ -271,38 +329,48 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
   const totalPresent = attendanceSummary.reduce((acc, r) => acc + r.present_classes, 0);
   const overallAttPct = totalConducted > 0 ? ((totalPresent / totalConducted) * 100).toFixed(1) : '0.0';
   const shortageCount = attendanceSummary.filter((r) => r.is_shortage).length;
-  const activeSection = meta?.sections[0];
+  const activeSection = meta?.sections.find((s) => s.name === '5CSE10') || meta?.sections[0];
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-            Student Attendance &amp; SRN Management
+            Student Attendance &amp; USN Management
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {total} enrolled students ({activeSection?.name || '5CSE24'} · Advisor:{' '}
-            {activeSection?.class_advisor || 'Preetheshnaatha S R'}) · SRNs preserved intact
+            {total} enrolled students ({activeSection?.name || '5CSE10'} · Advisor:{' '}
+            {activeSection?.class_advisor || 'Anuradha B'}) · USNs preserved intact
           </p>
         </div>
-        {canEdit && (
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => setShowBulkModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Bulk Import</span>
-            </button>
-            <button
-              onClick={() => setShowCreate(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Register Student</span>
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            onClick={exportStudentsExcel}
+            disabled={exportingExcel}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap disabled:opacity-60"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{exportingExcel ? 'Exporting...' : 'Export Excel (60 Students)'}</span>
+          </button>
+          {canEdit && (
+            <>
+              <button
+                onClick={() => setShowBulkModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Bulk Import</span>
+              </button>
+              <button
+                onClick={() => setShowCreate(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Register Student</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Student Attendance Management ABOVE Student Data */}
@@ -317,10 +385,10 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
             </div>
             <div>
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Student Attendance Management ({activeSection?.name || '5CSE24'})
+                Student Attendance Management ({activeSection?.name || '5CSE10'})
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Real-time attendance tracking, {minThreshold}% eligibility monitor &amp; daily register above SRN directory
+                Real-time attendance tracking, {minThreshold}% eligibility monitor &amp; daily register above USN directory
               </p>
             </div>
           </div>
@@ -358,9 +426,9 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
             </div>
           </div>
           <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800">
-            <div className="text-slate-500 dark:text-slate-400">Tracked SRN Profiles</div>
+            <div className="text-slate-500 dark:text-slate-400">Tracked USN Profiles</div>
             <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-1 tabular-nums">
-              {attendanceSummary.length} SRNs
+              {attendanceSummary.length} USNs
             </div>
           </div>
         </div>
@@ -374,7 +442,7 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
             type="text"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Search by SRN (e.g. 24SUUBECS1388), full name, or email..."
+            placeholder="Search by USN (e.g. 001), full name, or email..."
             className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm"
           />
         </div>
@@ -398,7 +466,7 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 text-slate-500 dark:text-slate-400">
-                <th className="py-3 px-4 font-medium">SRN</th>
+                <th className="py-3 px-4 font-medium">USN</th>
                 <th className="py-3 px-4 font-medium">Full Name</th>
                 <th className="py-3 px-4 font-medium">Department · Section</th>
                 <th className="py-3 px-4 font-medium text-right">Attendance %</th>
@@ -477,7 +545,7 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
         {total > 15 && (
           <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
             <span>
-              Page {page} of {Math.ceil(total / 15)} ({total} total SRNs)
+              Page {page} of {Math.ceil(total / 15)} ({total} total USNs)
             </span>
             <div className="flex gap-2">
               <button
@@ -503,18 +571,18 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
       <Modal
         open={showCreate}
         title="Register New Student"
-        subtitle="Leave SRN blank to auto-generate unique 24SUUBECSxxxx identifier."
+        subtitle="Leave USN blank to auto-generate next sequential 3-digit identifier."
         onClose={() => setShowCreate(false)}
       >
         <form onSubmit={handleCreate} className="space-y-4 text-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium mb-1">SRN (Optional)</label>
+              <label className="block text-xs font-medium mb-1">USN (Optional)</label>
               <input
                 type="text"
                 value={form.student_uid}
                 onChange={(e) => setForm({ ...form, student_uid: e.target.value })}
-                placeholder="e.g. 24SUUBECS1501"
+                placeholder="e.g. 061"
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
               />
             </div>
@@ -611,13 +679,13 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
       <Modal
         open={Boolean(editTarget)}
         title={editTarget ? `Edit Student — ${editTarget.student_uid}` : 'Edit Student'}
-        subtitle="Modify SRN, personal contact information, academic placement, or enrollment status."
+        subtitle="Modify USN, personal contact information, academic placement, or enrollment status."
         onClose={() => setEditTarget(null)}
       >
         <form onSubmit={handleUpdate} className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block font-medium mb-1">SRN</label>
+              <label className="block font-medium mb-1">USN</label>
               <input
                 type="text"
                 required
@@ -737,7 +805,7 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
       <Modal
         open={showBulkModal}
         title="Bulk Student Import (CSV / Excel / JSON)"
-        subtitle="Executes inside an atomic database transaction — rolls back automatically on duplicate SRNs."
+        subtitle="Executes inside an atomic database transaction — rolls back automatically on duplicate USNs."
         onClose={() => setShowBulkModal(false)}
       >
         <div className="space-y-4">
@@ -774,7 +842,7 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
       <Modal
         open={Boolean(profileData)}
         title={profileData ? `${profileData.student.full_name} (${profileData.student.student_uid})` : 'Student Profile'}
-        subtitle={profileData ? `SRN ${profileData.student.student_uid} · ${profileData.student.department_name} · ${profileData.student.section_name}` : ''}
+        subtitle={profileData ? `USN ${profileData.student.student_uid} · ${profileData.student.department_name} · ${profileData.student.section_name}` : ''}
         onClose={() => setProfileData(null)}
         maxWidthClass="max-w-3xl"
       >
@@ -782,8 +850,9 @@ export function StudentsPage({ onNavigate }: { onNavigate?: (page: NavPageId) =>
           <div className="space-y-5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-slate-200 dark:border-slate-800">
               <div className="space-y-1">
-                <div>SRN: <span className="font-mono font-semibold">{profileData.student.student_uid}</span></div>
-                <div>Email: <span className="font-medium">{profileData.student.email}</span></div>
+                <div>USN: <span className="font-mono font-semibold">{profileData.student.student_uid}</span></div>
+                <div>Email: <span className="font-medium">{profileData.student.email}</span> · Phone: <span className="font-mono">{profileData.student.phone || '—'}</span></div>
+                <div>DOB: <span className="font-mono">{profileData.student.date_of_birth || '—'}</span> · Address: <span className="font-medium">{profileData.student.address || '—'}</span></div>
                 <div>Cumulative SGPA: <span className="font-mono font-bold text-sm">{profileData.sgpa.toFixed(2)}</span></div>
               </div>
               <div className="flex items-center gap-2">

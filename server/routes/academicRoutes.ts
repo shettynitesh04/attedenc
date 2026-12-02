@@ -787,7 +787,7 @@ router.delete('/subject-assignments/:id', requireAuth, requireRoles('super_admin
 // STUDENTS MODULE
 // ==========================================
 const studentCreateSchema = z.object({
-  student_uid: z.string().min(3).max(32).optional(),
+  student_uid: z.string().min(1).max(32).optional(),
   full_name: z.string().min(2, 'Student name is required').max(120),
   email: z.string().email('Valid email is required'),
   phone: z.string().optional().default(''),
@@ -853,6 +853,108 @@ router.get('/students', requireAuth, (req: AuthenticatedRequest, res) => {
     .all(...params, limit, offset);
 
   return res.json({ students: rows, total, page, limit });
+});
+
+router.get('/students/export', requireAuth, (req: AuthenticatedRequest, res) => {
+  const db = getDb();
+  const search = String(req.query.search || '').trim();
+  const departmentId = req.query.departmentId ? Number(req.query.departmentId) : null;
+
+  const conditions: string[] = [];
+  const params: Array<string | number> = [];
+
+  if (req.user!.roleSlug === 'student') {
+    conditions.push('st.user_id = ?');
+    params.push(req.user!.userId);
+  }
+  if (search) {
+    conditions.push('(st.student_uid LIKE ? OR st.full_name LIKE ? OR st.email LIKE ?)');
+    params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+  }
+  if (departmentId) {
+    conditions.push('st.department_id = ?');
+    params.push(departmentId);
+  }
+
+  const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const students = db
+    .prepare(
+      `SELECT st.id, st.student_uid, st.full_name, st.email, st.phone, st.date_of_birth, st.address,
+              st.admission_year, st.status,
+              d.code as department_code, d.name as department_name,
+              sem.name as semester_name, sem.semester_number,
+              sec.name as section_name
+       FROM students st
+       JOIN departments d ON st.department_id = d.id
+       JOIN semesters sem ON st.semester_id = sem.id
+       JOIN sections sec ON st.section_id = sec.id
+       ${whereSql}
+       ORDER BY st.student_uid ASC`
+    )
+    .all(...params) as Array<{
+      id: number;
+      student_uid: string;
+      full_name: string;
+      email: string;
+      phone: string;
+      date_of_birth: string;
+      address: string;
+      admission_year: number;
+      status: string;
+      department_code: string;
+      department_name: string;
+      semester_name: string;
+      semester_number: number;
+      section_name: string;
+    }>;
+
+  const attStmt = db.prepare(
+    `SELECT COUNT(*) as conducted,
+            SUM(CASE WHEN status IN ('Present', 'Late', 'On Duty') THEN 1 ELSE 0 END) as present
+     FROM attendance WHERE student_id = ?`
+  );
+  const resStmt = db.prepare(
+    `SELECT r.internal_marks, r.grade_point, s.credits
+     FROM results r
+     JOIN subjects s ON r.subject_id = s.id
+     WHERE r.student_id = ? ${req.user!.roleSlug === 'student' ? 'AND r.is_published = 1' : ''}`
+  );
+
+  const exported = students.map((st) => {
+    const att = attStmt.get(st.id) as { conducted: number; present: number | null };
+    const attendancePct = calculateAttendancePercentage(att.present || 0, att.conducted || 0);
+    const resRows = resStmt.all(st.id) as Array<{ internal_marks: number; grade_point: number; credits: number }>;
+    const avgInternal =
+      resRows.length > 0
+        ? Number((resRows.reduce((acc, r) => acc + r.internal_marks, 0) / resRows.length).toFixed(1))
+        : 0;
+    const totalInternal = Number(resRows.reduce((acc, r) => acc + r.internal_marks, 0).toFixed(1));
+    const cgpa = calculateSGPA(resRows.map((r) => ({ credits: r.credits, gradePoint: r.grade_point })));
+    const yearNumber = Math.max(1, Math.ceil(st.semester_number / 2));
+    const yearLabel = yearNumber === 1 ? '1st' : yearNumber === 2 ? '2nd' : yearNumber === 3 ? '3rd' : `${yearNumber}th`;
+
+    return {
+      id: st.id,
+      student_uid: st.student_uid,
+      full_name: st.full_name,
+      email: st.email,
+      phone: st.phone,
+      department_code: st.department_code,
+      department_name: st.department_name,
+      semester_name: st.semester_name,
+      year_label: yearLabel,
+      section_name: st.section_name,
+      date_of_birth: st.date_of_birth,
+      address: st.address,
+      attendance_pct: attendancePct,
+      avg_internal_marks: avgInternal,
+      total_internal_marks: totalInternal,
+      cgpa,
+      status: st.status,
+    };
+  });
+
+  return res.json({ students: exported, count: exported.length });
 });
 
 router.get('/students/:id', requireAuth, (req: AuthenticatedRequest, res) => {
@@ -922,7 +1024,7 @@ router.post('/students', requireAuth, requireRoles('super_admin', 'dept_admin'),
   let studentUid = data.student_uid?.trim().toUpperCase();
   if (!studentUid) {
     const count = (db.prepare('SELECT COUNT(*) as c FROM students').get() as { c: number }).c;
-    studentUid = `24SUUBECS${String(1500 + count)}`;
+    studentUid = String(count + 1).padStart(3, '0');
   }
 
   try {
@@ -962,7 +1064,7 @@ router.post('/students', requireAuth, requireRoles('super_admin', 'dept_admin'),
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (msg.includes('UNIQUE')) {
-      return res.status(409).json({ error: `Duplicate SRN (${studentUid}) or email (${data.email}).` });
+      return res.status(409).json({ error: `Duplicate USN (${studentUid}) or email (${data.email}).` });
     }
     return res.status(400).json({ error: 'Invalid department, course, semester, or section reference.' });
   }
@@ -1009,11 +1111,11 @@ router.put('/students/:id', requireAuth, requireRoles('super_admin', 'dept_admin
       action: 'UPDATE_STUDENT',
       entityType: 'students',
       entityId: id,
-      details: `Updated SRN ${nextUid}`,
+      details: `Updated USN ${nextUid}`,
     });
     return res.json({ message: 'Student updated.' });
   } catch {
-    return res.status(409).json({ error: 'SRN or email conflicts with another student.' });
+    return res.status(409).json({ error: 'USN or email conflicts with another student.' });
   }
 });
 
@@ -1052,7 +1154,7 @@ router.post('/students/bulk-import', requireAuth, requireRoles('super_admin', 'd
       const inserted: string[] = [];
       for (const item of items) {
         baseCount++;
-        const uid = item.student_uid?.trim().toUpperCase() || `24SUUBECS${String(1500 + baseCount)}`;
+        const uid = item.student_uid?.trim().toUpperCase() || String(baseCount).padStart(3, '0');
         insertStmt.run(
           uid,
           sanitizePlainText(item.full_name),

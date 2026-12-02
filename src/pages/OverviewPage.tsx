@@ -160,7 +160,7 @@ export function OverviewPage({ onNavigate }: { onNavigate: (page: NavPageId) => 
       {isStudent && data.studentPersonal && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-            <div className="text-xs text-slate-500 dark:text-slate-400">SRN</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400">USN</div>
             <div className="mt-1.5 font-mono text-xl font-semibold text-slate-900 dark:text-white">
               {data.studentPersonal.studentUid}
             </div>

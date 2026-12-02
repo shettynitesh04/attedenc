@@ -13,19 +13,19 @@ function seedQaTopicsIfEmpty(): void {
   );
 
   const topics: Array<[string, string, string, string, string, number]> = [
-    ['Methodology', 'METH-01', 'Unit Testing', 'Attendance, Grade & SGPA Pure Logic', 'Individual domain functions: attendance %, grade equivalence partitions, SGPA, ISO date validation, and scrypt password hashing.', 1],
+    ['Methodology', 'METH-01', 'Unit Testing', 'Attendance, Grade & CGPA Pure Logic', 'Individual domain functions: attendance %, grade equivalence partitions, SGPA/CGPA, ISO date validation, and scrypt password hashing.', 1],
     ['Methodology', 'METH-02', 'Integration Testing', 'REST API & SQLite FK Integrity', 'Frontend-backend REST communication, API-database foreign keys, composite unique constraints, and atomic rollbacks.', 2],
-    ['Methodology', 'METH-03', 'Functional Testing', '5CSE24 Attendance & Marks Workflows', 'End-to-end feature verification: SRN student registration, attendance marking, marksheet entry, and shortage alerts.', 3],
+    ['Methodology', 'METH-03', 'Functional Testing', '5CSE10 Attendance & Marks Workflows', 'End-to-end feature verification: USN student registration, attendance marking, marksheet entry, Excel export, and shortage alerts.', 3],
     ['Methodology', 'METH-04', 'System Testing', 'Multi-Role Workflows & Reports', 'Complete system behavior across multi-role workflows, PDF/Excel report generation, and transaction boundaries.', 4],
     ['Methodology', 'METH-05', 'Regression Testing', 'Automated Baseline Re-Verification', 'Re-executing baseline test cases after fixes to verify no previously working attendance or marksheet features regressed.', 5],
     ['Methodology', 'METH-06', 'Performance Testing', 'Concurrent Throughput & Latency SLA', 'Concurrent virtual user HTTP throughput, p95 response latency SLAs (<250ms), and memory usage profiling.', 6],
     ['Methodology', 'METH-07', 'Security Testing', 'OWASP Auth, RBAC, IDOR & Injection', 'OWASP verification: JWT enforcement, RBAC, IDOR prevention, SQL injection blocking, XSS sanitization, and lockouts.', 7],
     ['Methodology', 'METH-08', 'Usability Testing', 'Accessible Contrast & Academic UX', 'Navigation clarity, responsive layouts, WCAG AA contrast over campus backdrop, validation messages, and theme parity.', 8],
-    ['Methodology', 'METH-09', 'Acceptance Testing', 'Institutional UAT Sign-Off', 'UAT sign-off against institutional rules for Super Admin, Dept Admin, Faculty, Student (SRN), and Software Tester personas.', 9],
+    ['Methodology', 'METH-09', 'Acceptance Testing', 'Institutional UAT Sign-Off', 'UAT sign-off against institutional rules for Super Admin, Dept Admin, Faculty, Student (USN), and Software Tester personas.', 9],
     ['SRS Topic', 'REQ-AUTH-01..02', '1. Authentication & RBAC', 'JWT Sessions, scrypt Hashing & Lockout', 'All endpoints require JWT Bearer authentication. Passwords hashed using scrypt with unique per-user salts. Repeated invalid attempts trigger temporary lockout.', 10],
-    ['SRS Topic', 'REQ-ATT-01..04', '2. Attendance Integrity', 'Percentage Formula, Uniqueness & Shortage', 'Attendance % = (Present / Conducted) * 100. Composite unique key prevents duplicate daily entries per SRN student/subject. Students below configurable 75% trigger shortage alerts.', 11],
-    ['SRS Topic', 'REQ-RES-01..04', '3. Examination & Marksheets', 'Bounds Checking, Editing & SGPA Calculation', 'Marks entry and editing validate internal, external, assignment, and practical upper bounds and reject negative marks. SGPA computed via credit-weighted grade points.', 12],
-    ['SRS Topic', 'REQ-SEC-01..02', '4. Security & Reliability', 'Parameterized SQL, IDOR Guards & Atomic TX', 'Parameterized queries block SQL injection, React bindings prevent XSS, IDOR checks isolate student SRN records, and bulk imports run inside atomic SQL transactions.', 13],
+    ['SRS Topic', 'REQ-ATT-01..04', '2. Attendance Integrity', 'Percentage Formula, Uniqueness & Shortage', 'Attendance % = (Present / Conducted) * 100. Composite unique key prevents duplicate daily entries per USN student/subject. Students below configurable 75% trigger shortage alerts.', 11],
+    ['SRS Topic', 'REQ-RES-01..04', '3. Examination & Marksheets', 'Bounds Checking, Editing & CGPA Calculation', 'Marks entry and editing validate internal, external, assignment, and practical upper bounds and reject negative marks. SGPA/CGPA computed via credit-weighted grade points.', 12],
+    ['SRS Topic', 'REQ-SEC-01..02', '4. Security & Reliability', 'Parameterized SQL, IDOR Guards & Atomic TX', 'Parameterized queries block SQL injection, React bindings prevent XSS, IDOR checks isolate student USN records, and bulk imports run inside atomic SQL transactions.', 13],
   ];
 
   const tx = db.transaction(() => {
@@ -40,7 +40,7 @@ export function seedDatabaseIfEmpty(): void {
   const db = getDb();
   const existingRoles = db.prepare('SELECT COUNT(*) as count FROM roles').get() as { count: number };
   const legacyStudents = db
-    .prepare("SELECT COUNT(*) as count FROM students WHERE student_uid LIKE 'STU2026%'")
+    .prepare("SELECT COUNT(*) as count FROM students WHERE student_uid LIKE 'STU2026%' OR student_uid LIKE '24SUU%'")
     .get() as { count: number };
 
   if (existingRoles.count > 0 && legacyStudents.count === 0) {
@@ -49,7 +49,7 @@ export function seedDatabaseIfEmpty(): void {
   }
 
   const tx = db.transaction(() => {
-    // If legacy sample dataset exists, wipe cleanly in dependency order to replace with 5CSE24 dataset
+    // Wipe legacy sample dataset cleanly in dependency order before loading the 60-student + 5CSE10 dataset
     if (existingRoles.count > 0) {
       const clearTables = [
         'test_evidence',
@@ -136,25 +136,26 @@ export function seedDatabaseIfEmpty(): void {
     const superAdminId = Number(
       userStmt.run(roleMap.get('super_admin'), 'Dr. Aravind Rao', 'admin@arms-qa.edu', demoPassHash).lastInsertRowid
     );
-    const deptAdminId = Number(
-      userStmt.run(roleMap.get('dept_admin'), 'Prof. Meera Nair', 'deptadmin@arms-qa.edu', demoPassHash).lastInsertRowid
-    );
-    // Link demo Faculty login to 5CSE24 Class Advisor & ML Faculty Preetheshnaatha S R
+    userStmt.run(roleMap.get('dept_admin'), 'Prof. Meera Nair', 'deptadmin@arms-qa.edu', demoPassHash);
+    // Link demo Faculty login to 5CSE10 ML & MLL Faculty Shruthi V Kulkarni
     const facultyUserId1 = Number(
-      userStmt.run(roleMap.get('faculty'), 'Preetheshnaatha S R', 'faculty@arms-qa.edu', demoPassHash).lastInsertRowid
+      userStmt.run(roleMap.get('faculty'), 'Shruthi V Kulkarni', 'faculty@arms-qa.edu', demoPassHash).lastInsertRowid
     );
     const facultyUserId2 = Number(
-      userStmt.run(roleMap.get('faculty'), 'Vijayalakshmi H R', 'vijayalakshmi.hr@arms-qa.edu', demoPassHash).lastInsertRowid
+      userStmt.run(roleMap.get('faculty'), 'Nayana K C', 'nayana.kc@arms-qa.edu', demoPassHash).lastInsertRowid
     );
-    // Link demo Student login to first 5CSE24 SRN student (24SUUBECS1388)
+    const facultyUserId3 = Number(
+      userStmt.run(roleMap.get('faculty'), 'Anuradha B', 'anuradha.b@arms-qa.edu', demoPassHash).lastInsertRowid
+    );
+    // Link demo Student login to Student #1 (USN 001 — Rahul Kumar)
     const studentUserId1 = Number(
-      userStmt.run(roleMap.get('student'), 'NUTHAN GOWDA S P', 'student@arms-qa.edu', demoPassHash).lastInsertRowid
+      userStmt.run(roleMap.get('student'), 'Rahul Kumar', 'student@arms-qa.edu', demoPassHash).lastInsertRowid
     );
     const testerUserId = Number(
       userStmt.run(roleMap.get('tester'), 'Rohan Deshmukh', 'tester@arms-qa.edu', demoPassHash).lastInsertRowid
     );
 
-    // 3. Academic Years
+    // 3. Academic Years (3rd Year / Semester V active in 2026-2027)
     const ay1Id = Number(
       db
         .prepare('INSERT INTO academic_years (year_label, start_date, end_date, is_current) VALUES (?, ?, ?, ?)')
@@ -166,10 +167,19 @@ export function seedDatabaseIfEmpty(): void {
         .run('2026-2027', '2026-08-01', '2027-05-31', 1).lastInsertRowid
     );
 
-    // 4. Departments
+    // 4. Departments (CSE, ECE, EEE, ME)
     const deptStmt = db.prepare('INSERT INTO departments (code, name, head_name, description) VALUES (?, ?, ?, ?)');
     const cseId = Number(
-      deptStmt.run('CSE', 'Computer Science & Engineering', 'DR. RAGHAVENDRARAO B', 'Department of Computer Science & Engineering — 5CSE24 Semester V').lastInsertRowid
+      deptStmt.run('CSE', 'Computer Science & Engineering', 'Director CSE', 'Department of Computer Science & Engineering — Section 5CSE10 (3rd Year · Semester V)').lastInsertRowid
+    );
+    const eceId = Number(
+      deptStmt.run('ECE', 'Electronics & Communication Engineering', 'Dr. Kavitha Rao', 'Department of Electronics & Communication Engineering — 3rd Year · Semester V').lastInsertRowid
+    );
+    const eeeId = Number(
+      deptStmt.run('EEE', 'Electrical & Electronics Engineering', 'Dr. Mahesh Babu', 'Department of Electrical & Electronics Engineering — 3rd Year · Semester V').lastInsertRowid
+    );
+    const meId = Number(
+      deptStmt.run('ME', 'Mechanical Engineering', 'Dr. Suresh Kulkarni', 'Department of Mechanical Engineering — 3rd Year · Semester V').lastInsertRowid
     );
 
     // 5. Courses
@@ -177,6 +187,9 @@ export function seedDatabaseIfEmpty(): void {
       'INSERT INTO courses (department_id, code, name, duration_years, total_semesters) VALUES (?, ?, ?, ?, ?)'
     );
     const beCseId = Number(courseStmt.run(cseId, 'BE-CSE', 'B.E. Computer Science & Engineering', 4, 8).lastInsertRowid);
+    const beEceId = Number(courseStmt.run(eceId, 'BE-ECE', 'B.E. Electronics & Communication Engineering', 4, 8).lastInsertRowid);
+    const beEeeId = Number(courseStmt.run(eeeId, 'BE-EEE', 'B.E. Electrical & Electronics Engineering', 4, 8).lastInsertRowid);
+    const beMeId = Number(courseStmt.run(meId, 'BE-ME', 'B.E. Mechanical Engineering', 4, 8).lastInsertRowid);
 
     // 6. Semesters
     const semStmt = db.prepare(
@@ -185,159 +198,220 @@ export function seedDatabaseIfEmpty(): void {
     const sem5Id = Number(semStmt.run(ay2Id, 5, 'Semester V', '2026-08-01', '2026-12-20', 1).lastInsertRowid);
     semStmt.run(ay1Id, 4, 'Semester IV', '2026-01-10', '2026-05-25', 0);
 
-    // 7. Sections (5CSE24 with Class Advisor Preetheshnaatha S R)
+    // 7. Sections (5CSE10 from timetable screenshot + Semester V sections for ECE, EEE, ME)
     const secStmt = db.prepare('INSERT INTO sections (course_id, semester_id, name, capacity, class_advisor) VALUES (?, ?, ?, ?, ?)');
-    const sec5Cse24Id = Number(secStmt.run(beCseId, sem5Id, '5CSE24', 65, 'Preetheshnaatha S R').lastInsertRowid);
+    const sec5Cse10Id = Number(secStmt.run(beCseId, sem5Id, '5CSE10', 60, 'Anuradha B').lastInsertRowid);
+    const sec5Ece10Id = Number(secStmt.run(beEceId, sem5Id, '5ECE10', 60, 'Dr. Kavitha Rao').lastInsertRowid);
+    const sec5Eee10Id = Number(secStmt.run(beEeeId, sem5Id, '5EEE10', 60, 'Dr. Mahesh Babu').lastInsertRowid);
+    const sec5Me10Id = Number(secStmt.run(beMeId, sem5Id, '5ME10', 60, 'Dr. Suresh Kulkarni').lastInsertRowid);
 
-    // 8. 5CSE24 Subjects & Lab Allocations (from Course Allocation sheet)
+    // 8. 5CSE10 Subjects & Lab Allocations (exact from School of Engineering and Technology timetable screenshot)
+    //    Plus core 3rd-year Semester V subjects for ECE, EEE, and ME
     const subStmt = db.prepare(
       `INSERT INTO subjects (department_id, course_id, semester_id, code, short_code, name, credits, max_internal, max_external, max_assignment, max_practical, room_allocation)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
-    const subCctId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE501', 'CCT', 'Cloud Computing Technology', 4, 30, 50, 10, 10, 'A404 / A409').lastInsertRowid);
-    const subBdtId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE502', 'BDT', 'Big Data Tools and Techniques', 4, 30, 50, 10, 10, 'A403 / A409').lastInsertRowid);
-    const subMlId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE503', 'ML', 'Machine Learning', 4, 30, 50, 10, 10, 'A409').lastInsertRowid);
-    const subFlatId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE504', 'FLAT', 'Formal Languages and Automata Theory', 4, 30, 50, 10, 10, 'A409').lastInsertRowid);
-    const subDmId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE505', 'DM', 'Digital Marketing', 3, 30, 50, 10, 10, 'A409').lastInsertRowid);
-    const subPehvId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE506', 'PEHV', 'Professional Ethics and Human Values', 2, 30, 50, 10, 10, 'A409').lastInsertRowid);
-    const subDwmId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE521', 'DWM', 'Data Mining and Wrangling (Prof. Elective II)', 3, 30, 50, 10, 10, '407 / A407').lastInsertRowid);
-    const subStId = Number(subStmt.run(cseId, beCseId, sem5Id, '25BECSE522', 'ST', 'Software Testing (Prof. Elective II)', 3, 30, 50, 10, 10, 'A409').lastInsertRowid);
-    const subFodId = Number(subStmt.run(cseId, beCseId, sem5Id, '25BECSE533', 'FOD', 'Foundations of DevOps (Prof. Elective III)', 3, 30, 50, 10, 10, 'A404 / A409').lastInsertRowid);
-    const subCctlId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE501-LAB', 'CCTL', 'Cloud Computing Technology Lab (24BECSE501)', 2, 30, 50, 10, 10, 'A321 (B1) / A408 (B2)').lastInsertRowid);
-    const subBdtlId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE502-LAB', 'BDTL', 'Big Data Tools and Techniques Lab (24BECSE502)', 2, 30, 50, 10, 10, 'A41 (B1) / A42 (B2)').lastInsertRowid);
-    const subMllId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE503-LAB', 'MLL', 'Machine Learning Lab (24BECSE503)', 2, 30, 50, 10, 10, 'A322 (B1/B2)').lastInsertRowid);
-    const subVapId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE507', 'VAP', 'Value Added Program-I', 1, 30, 50, 10, 10, 'A407 / HRD3 / HRD6').lastInsertRowid);
-    const subPwmId = Number(subStmt.run(cseId, beCseId, sem5Id, 'PWM', 'PWM', 'Proctor Ward Meeting', 1, 30, 50, 10, 10, 'A409').lastInsertRowid);
+    const subCctId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE501', 'CCT', 'Cloud Computing Technology', 4, 30, 50, 10, 10, 'A212 / A219').lastInsertRowid);
+    const subBdtId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE502', 'BDT', 'Big Data Tools and Techniques', 4, 30, 50, 10, 10, 'A212 / A301').lastInsertRowid);
+    const subMlId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE503', 'ML', 'Machine Learning', 4, 30, 50, 10, 10, 'A219').lastInsertRowid);
+    const subFlatId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE504', 'FLAT', 'Formal Languages and Automata Theory', 4, 30, 50, 10, 10, 'A301 / A212').lastInsertRowid);
+    const subDmId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE505', 'DM', 'Digital Marketing', 3, 30, 50, 10, 10, 'A212').lastInsertRowid);
+    const subPehvId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE506', 'PEHV', 'Professional Ethics and Human Values', 2, 30, 50, 10, 10, 'A301').lastInsertRowid);
+    const subDwmId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE521', 'DWM', 'Data Mining and Wrangling (Prof. Elective II)', 3, 30, 50, 10, 10, 'DWM-A219 / A301').lastInsertRowid);
+    const subStId = Number(subStmt.run(cseId, beCseId, sem5Id, '25BECSE522', 'ST', 'Software Testing (Prof. Elective II)', 3, 30, 50, 10, 10, 'A212 / A301').lastInsertRowid);
+    const subFodId = Number(subStmt.run(cseId, beCseId, sem5Id, '25BECSE533', 'FOD', 'Foundations of DevOps (Prof. Elective III)', 3, 30, 50, 10, 10, 'A212 / A301').lastInsertRowid);
+    const subCctlId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE501-LAB', 'CCTL', 'Cloud Computing Technology Lab (24BECSE501)', 2, 30, 50, 10, 10, 'A524 (B1/B2)').lastInsertRowid);
+    const subBdtlId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE502-LAB', 'BDTL', 'Big Data Tools and Techniques Lab (24BECSE502)', 2, 30, 50, 10, 10, 'A405 (B1) / BDTL (B2)').lastInsertRowid);
+    const subMllId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE503-LAB', 'MLL', 'Machine Learning Lab (24BECSE503)', 2, 30, 50, 10, 10, 'A222 (B1/B2)').lastInsertRowid);
+    const subVapId = Number(subStmt.run(cseId, beCseId, sem5Id, '24BECSE507', 'VAP', 'Value Added Program-I', 1, 30, 50, 10, 10, 'HRD1 / HRD5').lastInsertRowid);
+    const subPwmId = Number(subStmt.run(cseId, beCseId, sem5Id, 'PWM', 'PWM', 'Proctor Ward Meeting', 1, 30, 50, 10, 10, 'A212').lastInsertRowid);
 
-    // 9. Faculty Roster for 5CSE24
+    // ECE, EEE, ME Semester V Core Subjects
+    const subEceDspId = Number(subStmt.run(eceId, beEceId, sem5Id, '24BEECE501', 'DSP', 'Digital Signal Processing', 4, 30, 50, 10, 10, 'B204').lastInsertRowid);
+    const subEceVlsiId = Number(subStmt.run(eceId, beEceId, sem5Id, '24BEECE502', 'VLSI', 'CMOS VLSI Design', 4, 30, 50, 10, 10, 'B208').lastInsertRowid);
+    const subEeePsaId = Number(subStmt.run(eeeId, beEeeId, sem5Id, '24BEEEE501', 'PSA', 'Power Systems Analysis', 4, 30, 50, 10, 10, 'C105').lastInsertRowid);
+    const subEeeCsId = Number(subStmt.run(eeeId, beEeeId, sem5Id, '24BEEEE502', 'CS', 'Control Systems Engineering', 4, 30, 50, 10, 10, 'C108').lastInsertRowid);
+    const subMeDmeId = Number(subStmt.run(meId, beMeId, sem5Id, '24BEME501', 'DME', 'Design of Machine Elements', 4, 30, 50, 10, 10, 'M102').lastInsertRowid);
+    const subMeHmtId = Number(subStmt.run(meId, beMeId, sem5Id, '24BEME502', 'HMT', 'Heat and Mass Transfer', 4, 30, 50, 10, 10, 'M106').lastInsertRowid);
+
+    // 9. Faculty Roster for 5CSE10 (from timetable screenshot) + ECE/EEE/ME Faculty
     const facStmt = db.prepare(
       `INSERT INTO faculty (user_id, employee_code, full_name, email, phone, department_id, designation, qualification, joined_date, status)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active')`
     );
-    const facLokeshId = Number(facStmt.run(null, 'FAC5CSE01', 'LOKESH HD', 'lokesh.hd@arms-qa.edu', '+91-9845020101', cseId, 'Associate Professor', 'M.Tech CSE', '2018-07-10').lastInsertRowid);
-    const facRaghavendraId = Number(facStmt.run(null, 'FAC5CSE02', 'DR. RAGHAVENDRARAO B', 'raghavendrarao.b@arms-qa.edu', '+91-9845020102', cseId, 'Professor & HOD', 'Ph.D. CSE', '2014-06-01').lastInsertRowid);
-    const facPreethId = Number(facStmt.run(facultyUserId1, 'FAC5CSE03', 'Preetheshnaatha S R', 'faculty@arms-qa.edu', '+91-9845020103', cseId, 'Assistant Professor & Class Advisor (5CSE24)', 'M.Tech CSE', '2020-08-12').lastInsertRowid);
-    const facDeepashreeId = Number(facStmt.run(null, 'FAC5CSE04', 'Deepashree H L', 'deepashree.hl@arms-qa.edu', '+91-9845020104', cseId, 'Assistant Professor', 'M.Tech CSE', '2021-02-01').lastInsertRowid);
-    const facBhavyaId = Number(facStmt.run(null, 'FAC5CSE05', 'Bhavya A', 'bhavya.a@arms-qa.edu', '+91-9845020105', cseId, 'Assistant Professor', 'M.Tech', '2021-08-16').lastInsertRowid);
-    const facNikithaId = Number(facStmt.run(null, 'FAC5CSE06', 'Nikitha K', 'nikitha.k@arms-qa.edu', '+91-9845020106', cseId, 'Assistant Professor', 'M.Tech', '2022-01-10').lastInsertRowid);
-    const facShivakumaraId = Number(facStmt.run(null, 'FAC5CSE07', 'Shivakumara B', 'shivakumara.b@arms-qa.edu', '+91-9845020107', cseId, 'Associate Professor', 'M.Tech CSE', '2019-07-22').lastInsertRowid);
-    const facVijayalakshmiId = Number(facStmt.run(facultyUserId2, 'FAC5CSE08', 'Vijayalakshmi H R', 'vijayalakshmi.hr@arms-qa.edu', '+91-9845020108', cseId, 'Associate Professor', 'M.Tech Software Engineering', '2019-09-01').lastInsertRowid);
-    const facShruthiId = Number(facStmt.run(null, 'FAC5CSE09', 'Shruthi', 'shruthi@arms-qa.edu', '+91-9845020109', cseId, 'Assistant Professor', 'M.Tech CSE', '2022-03-14').lastInsertRowid);
-    const facIndranilId = Number(facStmt.run(null, 'FAC5CSE10', 'Indranil Rakshith (B1)', 'indranil.r@arms-qa.edu', '+91-9845020110', cseId, 'Assistant Professor', 'M.Tech Cloud Systems', '2023-01-05').lastInsertRowid);
-    const facChandanId = Number(facStmt.run(null, 'FAC5CSE11', 'Chandan Gowda BM (B2)', 'chandan.bm@arms-qa.edu', '+91-9845020111', cseId, 'Assistant Professor', 'M.Tech CSE', '2023-02-10').lastInsertRowid);
-    const facDurgaId = Number(facStmt.run(null, 'FAC5CSE12', 'T Durga Prasad (B2)', 'durgaprasad.t@arms-qa.edu', '+91-9845020112', cseId, 'Assistant Professor', 'M.Tech Big Data', '2022-09-01').lastInsertRowid);
-    const facKruthikaId = Number(facStmt.run(null, 'FAC5CSE13', 'Kruthika G C (B1)', 'kruthika.gc@arms-qa.edu', '+91-9845020113', cseId, 'Assistant Professor', 'M.Tech CSE', '2023-04-01').lastInsertRowid);
-    const facPrabodhId = Number(facStmt.run(null, 'FAC5CSE14', 'Prabodh C P (B1)', 'prabodh.cp@arms-qa.edu', '+91-9845020114', cseId, 'Assistant Professor', 'M.Tech ML', '2022-11-15').lastInsertRowid);
-    const facAkshithaId = Number(facStmt.run(null, 'FAC5CSE15', 'Akshitha (B2)', 'akshitha@arms-qa.edu', '+91-9845020115', cseId, 'Assistant Professor', 'M.Tech AI & ML', '2023-06-01').lastInsertRowid);
-    const facCtvaId = Number(facStmt.run(null, 'FAC5CSE16', 'CTVA1 (HRD3) / CTVA2 (HRD6)', 'ctva.hrd@arms-qa.edu', '+91-9845020116', cseId, 'Training Faculty', 'Value Added Programs', '2023-07-01').lastInsertRowid);
-    const facMuthuId = Number(facStmt.run(null, 'FAC5CSE17', 'Muthupandian V (P1)', 'muthupandian.v@arms-qa.edu', '+91-9845020117', cseId, 'Proctor / Faculty', 'M.Tech CSE', '2021-06-15').lastInsertRowid);
-    const facManasaId = Number(facStmt.run(null, 'FAC5CSE18', 'Manasa P M (P2)', 'manasa.pm@arms-qa.edu', '+91-9845020118', cseId, 'Proctor / Faculty', 'M.Tech CSE', '2022-07-01').lastInsertRowid);
+    const facAnuradhaId = Number(facStmt.run(facultyUserId3, 'FAC5CSE01', 'Anuradha B', 'anuradha.b@arms-qa.edu', '+91-9845020101', cseId, 'Associate Professor & Class Advisor (5CSE10)', 'M.Tech CSE', '2018-07-10').lastInsertRowid);
+    const facNithyaId = Number(facStmt.run(null, 'FAC5CSE02', 'NITHYA S', 'nithya.s@arms-qa.edu', '+91-9845020102', cseId, 'Associate Professor', 'M.Tech CSE', '2017-06-15').lastInsertRowid);
+    const facShruthiId = Number(facStmt.run(facultyUserId1, 'FAC5CSE03', 'Shruthi V Kulkarni', 'faculty@arms-qa.edu', '+91-9845020103', cseId, 'Assistant Professor (ML & MLL)', 'M.Tech CSE', '2020-08-12').lastInsertRowid);
+    const facRanganathaId = Number(facStmt.run(null, 'FAC5CSE04', 'Ranganatha H R', 'ranganatha.hr@arms-qa.edu', '+91-9845020104', cseId, 'Associate Professor', 'M.Tech CSE', '2019-02-01').lastInsertRowid);
+    const facIndranilId = Number(facStmt.run(null, 'FAC5CSE05', 'Indranil Rakshit', 'indranil.r@arms-qa.edu', '+91-9845020105', cseId, 'Assistant Professor', 'M.Tech CSE', '2021-08-16').lastInsertRowid);
+    const facPriyaId = Number(facStmt.run(null, 'FAC5CSE06', 'Priya M M', 'priya.mm@arms-qa.edu', '+91-9845020106', cseId, 'Assistant Professor', 'M.Tech', '2022-01-10').lastInsertRowid);
+    const facAmruthaId = Number(facStmt.run(null, 'FAC5CSE07', 'Amrutha M', 'amrutha.m@arms-qa.edu', '+91-9845020107', cseId, 'Assistant Professor', 'M.Tech CSE', '2021-07-22').lastInsertRowid);
+    const facNayanaId = Number(facStmt.run(facultyUserId2, 'FAC5CSE08', 'Nayana K C', 'nayana.kc@arms-qa.edu', '+91-9845020108', cseId, 'Assistant Professor (ST & BDTL)', 'M.Tech Software Engineering', '2020-09-01').lastInsertRowid);
+    const facNethraId = Number(facStmt.run(null, 'FAC5CSE09', 'Nethra MVO', 'nethra.mvo@arms-qa.edu', '+91-9845020109', cseId, 'Assistant Professor', 'M.Tech CSE', '2022-03-14').lastInsertRowid);
+    const facNishchithaId = Number(facStmt.run(null, 'FAC5CSE10', 'Nishchitha T S', 'nishchitha.ts@arms-qa.edu', '+91-9845020110', cseId, 'Assistant Professor (BDTL)', 'M.Tech CSE', '2023-01-05').lastInsertRowid);
+    const facAbhishekId = Number(facStmt.run(null, 'FAC5CSE11', 'Abhishek S', 'abhishek.s@arms-qa.edu', '+91-9845020111', cseId, 'Assistant Professor (BDTL B2)', 'M.Tech CSE', '2023-02-10').lastInsertRowid);
+    const facChethanaId = Number(facStmt.run(null, 'FAC5CSE12', 'CHETHANA GANGA N S', 'chethana.ns@arms-qa.edu', '+91-9845020112', cseId, 'Assistant Professor (MLL B2)', 'M.Tech AI & ML', '2022-09-01').lastInsertRowid);
+    const facCtvaId = Number(facStmt.run(null, 'FAC5CSE13', 'CTVA1 (HRD1) / CTVA2 (HRD5)', 'ctva.hrd@arms-qa.edu', '+91-9845020113', cseId, 'Training Faculty', 'Value Added Programs', '2023-07-01').lastInsertRowid);
 
-    // 10. Subject Assignments for Section 5CSE24
-    // Note: faculty@arms-qa.edu (Preetheshnaatha S R) is assigned to 24BECSE503 (ML) and 24BECSE503-LAB (MLL),
+    const facEceId = Number(facStmt.run(null, 'FAC5ECE01', 'Dr. Kavitha Rao', 'kavitha.rao@arms-qa.edu', '+91-9845020201', eceId, 'Professor & Advisor (5ECE10)', 'Ph.D. ECE', '2016-06-01').lastInsertRowid);
+    const facEeeId = Number(facStmt.run(null, 'FAC5EEE01', 'Dr. Mahesh Babu', 'mahesh.babu@arms-qa.edu', '+91-9845020301', eeeId, 'Professor & Advisor (5EEE10)', 'Ph.D. EEE', '2015-07-01').lastInsertRowid);
+    const facMeId = Number(facStmt.run(null, 'FAC5ME01', 'Dr. Suresh Kulkarni', 'suresh.k@arms-qa.edu', '+91-9845020401', meId, 'Professor & Advisor (5ME10)', 'Ph.D. Mechanical', '2014-08-01').lastInsertRowid);
+
+    // 10. Subject Assignments for 5CSE10 + ECE/EEE/ME
+    // Note: faculty@arms-qa.edu (Shruthi V Kulkarni) is assigned to 24BECSE503 (ML) and 24BECSE503-LAB (MLL),
     // and intentionally NOT assigned to 24BECSE501 (CCT) so RBAC ownership guard tests remain strict & accurate!
     const assignStmt = db.prepare(
       'INSERT INTO subject_assignments (faculty_id, subject_id, section_id, academic_year_id) VALUES (?, ?, ?, ?)'
     );
-    assignStmt.run(facLokeshId, subCctId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facRaghavendraId, subBdtId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facPreethId, subMlId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facDeepashreeId, subFlatId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facBhavyaId, subDmId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facNikithaId, subPehvId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facShivakumaraId, subDwmId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facVijayalakshmiId, subStId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facShruthiId, subFodId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facIndranilId, subCctlId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facChandanId, subCctlId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facShivakumaraId, subBdtlId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facKruthikaId, subBdtlId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facDurgaId, subBdtlId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facPreethId, subMllId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facPrabodhId, subMllId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facAkshithaId, subMllId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facCtvaId, subVapId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facMuthuId, subPwmId, sec5Cse24Id, ay2Id);
-    assignStmt.run(facManasaId, subPwmId, sec5Cse24Id, ay2Id);
+    assignStmt.run(facAnuradhaId, subCctId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facNithyaId, subBdtId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facShruthiId, subMlId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facRanganathaId, subFlatId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facIndranilId, subDmId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facPriyaId, subPehvId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facAmruthaId, subDwmId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facNayanaId, subStId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facNethraId, subFodId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facAnuradhaId, subCctlId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facNayanaId, subBdtlId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facNishchithaId, subBdtlId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facAbhishekId, subBdtlId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facShruthiId, subMllId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facChethanaId, subMllId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facCtvaId, subVapId, sec5Cse10Id, ay2Id);
+    assignStmt.run(facAnuradhaId, subPwmId, sec5Cse10Id, ay2Id);
 
-    // 11. Exact 57 SRN Students (Rows 4..60 from section roll sheet, keeping SRN values intact)
-    const srnRows: Array<[string, string, string]> = [
-      ['24SUUBECS1388', 'NUTHAN GOWDA S P', 'Male'],
-      ['24SUUBECS1389', 'NUTHAN PRASAD K G', 'Male'],
-      ['24SUUBECS1390', 'OJUS ANIL NAIK', 'Male'],
-      ['24SUUBECS1391', 'OMKAR UDAS THAKARKAR', 'Male'],
-      ['24SUUBECS1393', 'P AMRUTHA VARSHINI', 'Female'],
-      ['24SUUBECS1394', 'P HEMANTH KUMAR', 'Male'],
-      ['24SUUBECS1395', 'P SAHANA', 'Female'],
-      ['24SUUBECS1396', 'PAAVANI JAYRAM', 'Female'],
-      ['24SUUBECS1397', 'P KOMAL KUMAR', 'Male'],
-      ['24SUUBECS1398', 'PADMALATHA H N', 'Female'],
-      ['24SUUBECS1399', 'PADMASHREE K V', 'Female'],
-      ['24SUUBECS1401', 'PALLA VENKATA MAHESH', 'Male'],
-      ['24SUUBECS1402', 'PALLAVI D N', 'Female'],
-      ['24SUUBECS1403', 'PALLAVI K', 'Female'],
-      ['24SUUBECS1404', 'PALLAVI M', 'Female'],
-      ['24SUUBECS1405', 'PALLAVI PATIL', 'Female'],
-      ['24SUUBECS1407', 'PALLAVI S K', 'Female'],
-      ['24SUUBECS1408', 'PALLAVI T B', 'Female'],
-      ['24SUUBECS1409', 'PAMPAPATI', 'Male'],
-      ['24SUUBECS1410', 'PANDITI SRESTI RAHUL', 'Male'],
-      ['24SUUBECS1411', 'PANIBHUSHAN AARADHYA', 'Male'],
-      ['24SUUBECS1412', 'PANIKKUNTA JASSMITHA', 'Female'],
-      ['24SUUBECS1413', 'PANKAJ GONDA S', 'Male'],
-      ['24SUUBECS1414', 'PARIKSHITH K R', 'Male'],
-      ['24SUUBECS1415', 'PARNIKA M', 'Female'],
-      ['24SUUBECS1416', 'PASALA RAVISANKAR', 'Male'],
-      ['24SUUBECS1417', 'PASUPULA KIRANKUMAR', 'Male'],
-      ['24SUUBECS1418', 'PATAN MOHAMMED GAYAZ', 'Male'],
-      ['24SUUBECS1419', 'PATHI RAJESH', 'Male'],
-      ['24SUUBECS1420', 'PAVAN B R', 'Male'],
-      ['24SUUBECS1421', 'PAVAN D', 'Male'],
-      ['24SUUBECS1422', 'PAVAN D G', 'Male'],
-      ['24SUUBECS1423', 'PAVAN G M', 'Male'],
-      ['24SUUBECS1424', 'PAVAN GOWDA M S', 'Male'],
-      ['24SUUBECS1425', 'PAVAN H D', 'Male'],
-      ['24SUUBECS1426', 'PAVAN H G', 'Male'],
-      ['24SUUBECS1427', 'PAVAN K', 'Male'],
-      ['24SUUBECS1428', 'PAVAN K', 'Male'],
-      ['24SUUBECS1429', 'PAVAN K Y', 'Male'],
-      ['24SUUBECS1430', 'PAVAN KUMAR', 'Male'],
-      ['24SUUBECS1431', 'PAVAN KUMAR L', 'Male'],
-      ['24SUUBECS1432', 'PAVAN KUMAR S', 'Male'],
-      ['24SUUBECS1433', 'PAVAN KUMAR S', 'Male'],
-      ['24SUUBECS1434', 'PAVAN KUMAR U', 'Male'],
-      ['24SUUBECS1436', 'PAVAN N', 'Male'],
-      ['24SUUBECS1437', 'PAVANA H', 'Female'],
-      ['24SUUBECS1438', 'PAVAN M C', 'Male'],
-      ['24SUUBECS1439', 'PAVANI', 'Female'],
-      ['24SUUBECS1440', 'PAVANI M S', 'Female'],
-      ['24SUUBECS1441', 'PAVITHRA B', 'Female'],
-      ['24SUUBECS1442', 'PAVITHRA C', 'Female'],
-      ['24SUUBECS1443', 'PAVITHRA N', 'Female'],
-      ['24SUUBECS1444', 'PAVITHRA S MOKASHI', 'Female'],
-      ['24SUUBECS1445', 'PAVITHRA V', 'Female'],
-      ['24SUUBECS1446', 'PAVITHRA V', 'Female'],
-      ['24SUUCS3596', 'PAVAN C', 'Male'],
-      ['24SUUCS3571', 'PAVAN KUMAR H N', 'Male'],
+    assignStmt.run(facEceId, subEceDspId, sec5Ece10Id, ay2Id);
+    assignStmt.run(facEceId, subEceVlsiId, sec5Ece10Id, ay2Id);
+    assignStmt.run(facEeeId, subEeePsaId, sec5Eee10Id, ay2Id);
+    assignStmt.run(facEeeId, subEeeCsId, sec5Eee10Id, ay2Id);
+    assignStmt.run(facMeId, subMeDmeId, sec5Me10Id, ay2Id);
+    assignStmt.run(facMeId, subMeHmtId, sec5Me10Id, ay2Id);
+
+    // 11. Exact 60 Student Information Records (USNs 001 to 060 across CSE, ECE, EEE, ME — 3rd Year / Semester V)
+    type DeptCode = 'CSE' | 'ECE' | 'EEE' | 'ME';
+    const studentRoster: Array<[string, string, DeptCode, 'Male' | 'Female']> = [
+      ['001', 'Rahul Kumar', 'CSE', 'Male'],
+      ['002', 'Priya Sharma', 'CSE', 'Female'],
+      ['003', 'Arjun Reddy', 'CSE', 'Male'],
+      ['004', 'Sneha Patel', 'CSE', 'Female'],
+      ['005', 'Kiran Kumar', 'CSE', 'Male'],
+      ['006', 'Ananya Rao', 'CSE', 'Female'],
+      ['007', 'Vikas Gowda', 'CSE', 'Male'],
+      ['008', 'Pooja Singh', 'CSE', 'Female'],
+      ['009', 'Rohit Verma', 'CSE', 'Male'],
+      ['010', 'Divya R', 'CSE', 'Female'],
+      ['011', 'Akash M', 'CSE', 'Male'],
+      ['012', 'Nandini S', 'CSE', 'Female'],
+      ['013', 'Manjunath K', 'CSE', 'Male'],
+      ['014', 'Kavya P', 'CSE', 'Female'],
+      ['015', 'Harish B', 'CSE', 'Male'],
+      ['016', 'Sandeep R', 'CSE', 'Male'],
+      ['017', 'Aishwarya N', 'CSE', 'Female'],
+      ['018', 'Naveen Kumar', 'CSE', 'Male'],
+      ['019', 'Meghana T', 'CSE', 'Female'],
+      ['020', 'Darshan S', 'CSE', 'Male'],
+      ['021', 'Abhishek P', 'ECE', 'Male'],
+      ['022', 'Swathi M', 'ECE', 'Female'],
+      ['023', 'Praveen K', 'ECE', 'Male'],
+      ['024', 'Deepika R', 'ECE', 'Female'],
+      ['025', 'Sanjay N', 'ECE', 'Male'],
+      ['026', 'Rakshitha S', 'ECE', 'Female'],
+      ['027', 'Ajay Kumar', 'ECE', 'Male'],
+      ['028', 'Bhavana P', 'ECE', 'Female'],
+      ['029', 'Manoj R', 'ECE', 'Male'],
+      ['030', 'Chandana K', 'ECE', 'Female'],
+      ['031', 'Tejas M', 'EEE', 'Male'],
+      ['032', 'Shilpa R', 'EEE', 'Female'],
+      ['033', 'Ganesh K', 'EEE', 'Male'],
+      ['034', 'Rachana S', 'EEE', 'Female'],
+      ['035', 'Vinay P', 'EEE', 'Male'],
+      ['036', 'Sushmitha N', 'EEE', 'Female'],
+      ['037', 'Varun B', 'ME', 'Male'],
+      ['038', 'Akshatha M', 'ME', 'Female'],
+      ['039', 'Prakash R', 'ME', 'Male'],
+      ['040', 'Swathi K', 'ME', 'Female'],
+      ['041', 'Dhanush S', 'CSE', 'Male'],
+      ['042', 'Keerthana P', 'CSE', 'Female'],
+      ['043', 'Abhinav R', 'CSE', 'Male'],
+      ['044', 'Monisha K', 'CSE', 'Female'],
+      ['045', 'Sagar M', 'CSE', 'Male'],
+      ['046', 'Spoorthi N', 'CSE', 'Female'],
+      ['047', 'Rakesh B', 'CSE', 'Male'],
+      ['048', 'Shreya S', 'CSE', 'Female'],
+      ['049', 'Mahesh P', 'CSE', 'Male'],
+      ['050', 'Vaishnavi R', 'CSE', 'Female'],
+      ['051', 'Chandan K', 'ECE', 'Male'],
+      ['052', 'Harsha M', 'ECE', 'Male'],
+      ['053', 'Sahana P', 'ECE', 'Female'],
+      ['054', 'Nikhil R', 'ECE', 'Male'],
+      ['055', 'Shashank S', 'EEE', 'Male'],
+      ['056', 'Pallavi N', 'EEE', 'Female'],
+      ['057', 'Akhil Kumar', 'ME', 'Male'],
+      ['058', 'Namratha K', 'ME', 'Female'],
+      ['059', 'Lokesh R', 'CSE', 'Male'],
+      ['060', 'Megha S', 'CSE', 'Female'],
+    ];
+
+    const deptPlacement: Record<DeptCode, { deptId: number; courseId: number; sectionId: number }> = {
+      CSE: { deptId: cseId, courseId: beCseId, sectionId: sec5Cse10Id },
+      ECE: { deptId: eceId, courseId: beEceId, sectionId: sec5Ece10Id },
+      EEE: { deptId: eeeId, courseId: beEeeId, sectionId: sec5Eee10Id },
+      ME: { deptId: meId, courseId: beMeId, sectionId: sec5Me10Id },
+    };
+
+    const localities = [
+      'Jayanagar, Bengaluru',
+      'Indiranagar, Bengaluru',
+      'Malleshwaram, Bengaluru',
+      'Yelahanka, Bengaluru',
+      'Koramangala, Bengaluru',
+      'Rajajinagar, Bengaluru',
+      'Banashankari, Bengaluru',
+      'Whitefield, Bengaluru',
+      'HSR Layout, Bengaluru',
+      'Vijayanagar, Bengaluru',
     ];
 
     const stuStmt = db.prepare(
       `INSERT INTO students (user_id, student_uid, full_name, email, phone, gender, date_of_birth, department_id, course_id, semester_id, section_id, admission_year, guardian_name, address, status)
-       VALUES (?, ?, ?, ?, ?, ?, '2005-05-14', ?, ?, ?, ?, 2024, 'Parent / Guardian', 'Bengaluru University Campus', 'Active')`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 2024, ?, ?, 'Active')`
     );
 
-    const stuIds: number[] = [];
-    srnRows.forEach(([srn, fullName, gender], idx) => {
+    const stuMeta: Array<{ id: number; usn: string; dept: DeptCode; sectionId: number }> = [];
+    studentRoster.forEach(([usn, fullName, dept, gender], idx) => {
       const linkedUserId = idx === 0 ? studentUserId1 : null;
-      const email = idx === 0 ? 'student@arms-qa.edu' : `${srn.toLowerCase()}@arms-qa.edu`;
-      const phone = `+91-99002${String(10000 + idx).slice(-5)}`;
+      const slugName = fullName.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
+      const email = idx === 0 ? 'student@arms-qa.edu' : `${slugName}.${usn}@arms-qa.edu`;
+      const phone = `+91-98451${String(10001 + idx).slice(-5)}`;
+      const month = String((idx % 12) + 1).padStart(2, '0');
+      const day = String(((idx * 3) % 26) + 1).padStart(2, '0');
+      const year = idx % 2 === 0 ? '2004' : '2005';
+      const dob = `${year}-${month}-${day}`;
+      const address = `#${12 + idx}, ${localities[idx % localities.length]}`;
+      const guardian = `Parent of ${fullName.split(' ')[0]}`;
+      const place = deptPlacement[dept];
       const id = Number(
-        stuStmt.run(linkedUserId, srn, fullName, email, phone, gender, cseId, beCseId, sem5Id, sec5Cse24Id).lastInsertRowid
+        stuStmt.run(
+          linkedUserId,
+          usn,
+          fullName,
+          email,
+          phone,
+          gender,
+          dob,
+          place.deptId,
+          place.courseId,
+          sem5Id,
+          place.sectionId,
+          guardian,
+          address
+        ).lastInsertRowid
       );
-      stuIds.push(id);
+      stuMeta.push({ id, usn, dept, sectionId: place.sectionId });
     });
 
-    // 12. Attendance records across 10 lecture dates for 5CSE24 students
+    // 12. Attendance records across 10 lecture dates for all 60 students
     const dates = [
       '2026-11-02', '2026-11-04', '2026-11-06', '2026-11-09', '2026-11-11',
       '2026-11-13', '2026-11-16', '2026-11-18', '2026-11-20', '2026-11-23',
@@ -347,28 +421,49 @@ export function seedDatabaseIfEmpty(): void {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
-    // Give first 20 students full 10-day records in ML & ST (and remaining 37 students 6-day records)
-    // Deterministic shortage alerts (<75%) on indices 2 (24SUUBECS1390), 5 (24SUUBECS1394), and 14 (24SUUBECS1404)
-    for (let sIdx = 0; sIdx < stuIds.length; sIdx++) {
-      const sid = stuIds[sIdx];
-      const maxDates = sIdx < 20 ? dates.length : 6;
-      for (let dIdx = 0; dIdx < maxDates; dIdx++) {
-        let statusMl = 'Present';
-        let statusSt = 'Present';
+    const deptSubjectsForAtt: Record<
+      DeptCode,
+      Array<{ subId: number; facId: number; userId: number; label: string }>
+    > = {
+      CSE: [
+        { subId: subMlId, facId: facShruthiId, userId: facultyUserId1, label: '24BECSE503 Machine Learning' },
+        { subId: subStId, facId: facNayanaId, userId: facultyUserId2, label: '25BECSE522 Software Testing' },
+      ],
+      ECE: [
+        { subId: subEceDspId, facId: facEceId, userId: superAdminId, label: '24BEECE501 Digital Signal Processing' },
+        { subId: subEceVlsiId, facId: facEceId, userId: superAdminId, label: '24BEECE502 CMOS VLSI Design' },
+      ],
+      EEE: [
+        { subId: subEeePsaId, facId: facEeeId, userId: superAdminId, label: '24BEEEE501 Power Systems Analysis' },
+        { subId: subEeeCsId, facId: facEeeId, userId: superAdminId, label: '24BEEEE502 Control Systems Engineering' },
+      ],
+      ME: [
+        { subId: subMeDmeId, facId: facMeId, userId: superAdminId, label: '24BEME501 Design of Machine Elements' },
+        { subId: subMeHmtId, facId: facMeId, userId: superAdminId, label: '24BEME502 Heat and Mass Transfer' },
+      ],
+    };
+
+    // Deterministic shortage alerts (<75%) on indices 2 (003 Arjun Reddy), 5 (006 Ananya Rao), 14 (015 Harish B), 24 (025 Sanjay N)
+    for (let sIdx = 0; sIdx < stuMeta.length; sIdx++) {
+      const st = stuMeta[sIdx];
+      const subs = deptSubjectsForAtt[st.dept];
+      for (let dIdx = 0; dIdx < dates.length; dIdx++) {
+        let statusA = 'Present';
+        let statusB = 'Present';
         if (sIdx === 2 || sIdx === 14) {
-          statusMl = dIdx % 2 === 0 ? 'Absent' : 'Present'; // 50%
-          statusSt = dIdx < 4 ? 'Absent' : 'Present'; // 60%
-        } else if (sIdx === 5) {
-          statusMl = dIdx % 3 === 0 ? 'Absent' : 'Present'; // 60%
-          statusSt = dIdx === 1 || dIdx === 4 || dIdx === 7 ? 'Absent' : 'Present'; // 70%
+          statusA = dIdx % 2 === 0 ? 'Absent' : 'Present'; // 50%
+          statusB = dIdx < 4 ? 'Absent' : 'Present'; // 60%
+        } else if (sIdx === 5 || sIdx === 24) {
+          statusA = dIdx % 3 === 0 ? 'Absent' : 'Present'; // 60%
+          statusB = dIdx === 1 || dIdx === 4 || dIdx === 7 ? 'Absent' : 'Present'; // 70%
         } else if (sIdx === 0) {
-          statusMl = dIdx === 6 ? 'On Duty' : 'Present';
-          statusSt = dIdx === 2 ? 'Late' : 'Present';
-        } else if (sIdx % 7 === 0 && dIdx === 3) {
-          statusMl = 'Absent';
+          statusA = dIdx === 6 ? 'On Duty' : 'Present';
+          statusB = dIdx === 2 ? 'Late' : 'Present';
+        } else if (sIdx % 6 === 0 && dIdx === 4) {
+          statusA = 'Absent';
         }
-        attStmt.run(sid, subMlId, sec5Cse24Id, facPreethId, dates[dIdx], statusMl, '24BECSE503 Machine Learning', facultyUserId1);
-        attStmt.run(sid, subStId, sec5Cse24Id, facVijayalakshmiId, dates[dIdx], statusSt, '25BECSE522 Software Testing', facultyUserId2);
+        attStmt.run(st.id, subs[0].subId, st.sectionId, subs[0].facId, dates[dIdx], statusA, subs[0].label, subs[0].userId);
+        attStmt.run(st.id, subs[1].subId, st.sectionId, subs[1].facId, dates[dIdx], statusB, subs[1].label, subs[1].userId);
       }
     }
 
@@ -377,7 +472,7 @@ export function seedDatabaseIfEmpty(): void {
       db
         .prepare(
           `INSERT INTO examinations (title, exam_type, academic_year_id, semester_id, start_date, end_date, status)
-           VALUES ('5CSE24 Mid-Term Assessment (Sem V)', 'Mid-Term', ?, ?, '2026-10-12', '2026-10-18', 'Published')`
+           VALUES ('Semester V Mid-Term Assessment (5CSE10 & 3rd Year)', 'Mid-Term', ?, ?, '2026-10-12', '2026-10-18', 'Published')`
         )
         .run(ay2Id, sem5Id).lastInsertRowid
     );
@@ -385,7 +480,7 @@ export function seedDatabaseIfEmpty(): void {
       db
         .prepare(
           `INSERT INTO examinations (title, exam_type, academic_year_id, semester_id, start_date, end_date, status)
-           VALUES ('5CSE24 End-Semester Final Examination', 'Final', ?, ?, '2026-12-05', '2026-12-18', 'Scheduled')`
+           VALUES ('Semester V End-Semester Final Examination', 'Final', ?, ?, '2026-12-05', '2026-12-18', 'Scheduled')`
         )
         .run(ay2Id, sem5Id).lastInsertRowid
     );
@@ -398,28 +493,42 @@ export function seedDatabaseIfEmpty(): void {
     exSubStmt.run(exam1Id, subMlId, '2026-10-14');
     exSubStmt.run(exam1Id, subFlatId, '2026-10-15');
     exSubStmt.run(exam1Id, subStId, '2026-10-16');
+    exSubStmt.run(exam1Id, subEceDspId, '2026-10-14');
+    exSubStmt.run(exam1Id, subEceVlsiId, '2026-10-16');
+    exSubStmt.run(exam1Id, subEeePsaId, '2026-10-14');
+    exSubStmt.run(exam1Id, subEeeCsId, '2026-10-16');
+    exSubStmt.run(exam1Id, subMeDmeId, '2026-10-14');
+    exSubStmt.run(exam1Id, subMeHmtId, '2026-10-16');
     exSubStmt.run(exam2Id, subMlId, '2026-12-05');
     exSubStmt.run(exam2Id, subStId, '2026-12-08');
 
-    // 14. Results for 5CSE24 Mid-Term Assessment (exam1Id)
+    // 14. Results for ALL 60 students (so Internal Marks & CGPA populate across the entire 60-student roster)
     const resStmt = db.prepare(
       `INSERT INTO results (examination_id, student_id, subject_id, internal_marks, external_marks, assignment_marks, practical_marks, total_marks, max_marks, percentage, grade, grade_point, result_status, is_approved, is_published, entered_by, approved_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)`
     );
 
-    const seedResultsForSubjects = [subMlId, subStId, subCctId, subBdtId];
-    for (let sIdx = 0; sIdx < 16; sIdx++) {
-      for (let subIdx = 0; subIdx < seedResultsForSubjects.length; subIdx++) {
-        const subId = seedResultsForSubjects[subIdx];
+    const deptResultSubjects: Record<DeptCode, number[]> = {
+      CSE: [subMlId, subStId, subCctId, subBdtId],
+      ECE: [subEceDspId, subEceVlsiId],
+      EEE: [subEeePsaId, subEeeCsId],
+      ME: [subMeDmeId, subMeHmtId],
+    };
+
+    for (let sIdx = 0; sIdx < stuMeta.length; sIdx++) {
+      const st = stuMeta[sIdx];
+      const subs = deptResultSubjects[st.dept];
+      for (let subIdx = 0; subIdx < subs.length; subIdx++) {
+        const subId = subs[subIdx];
         const isFailCase = (sIdx === 2 && subIdx === 0) || (sIdx === 5 && subIdx === 1);
-        const iM = isFailCase ? 11 : 22 + ((sIdx + subIdx) % 8);
-        const eM = isFailCase ? 17 : 34 + ((sIdx * 3 + subIdx) % 15);
-        const aM = isFailCase ? 5 : 8 + ((sIdx + subIdx) % 3);
-        const pM = isFailCase ? 4 : 7 + ((sIdx + subIdx) % 4);
+        const iM = isFailCase ? 11 : 21 + ((sIdx + subIdx * 2) % 9); // 21..29 out of 30
+        const eM = isFailCase ? 17 : 33 + ((sIdx * 3 + subIdx * 5) % 16); // 33..48 out of 50
+        const aM = isFailCase ? 5 : 7 + ((sIdx + subIdx) % 4); // 7..10 out of 10
+        const pM = isFailCase ? 4 : 7 + ((sIdx * 2 + subIdx) % 4); // 7..10 out of 10
         const m = calculateResultMetrics({ internal: iM, external: eM, assignment: aM, practical: pM });
         resStmt.run(
           exam1Id,
-          stuIds[sIdx],
+          st.id,
           subId,
           iM,
           eM,
@@ -442,12 +551,12 @@ export function seedDatabaseIfEmpty(): void {
       db
         .prepare(
           `INSERT INTO test_plans (plan_code, title, version, objective, scope, strategy, environment, entry_criteria, exit_criteria, status, owner_id)
-           VALUES ('TP-5CSE24-01', 'Master QA Plan: 5CSE24 Attendance & Result Management System', '2.2',
-           'Verify functional accuracy, role isolation, calculation integrity, OWASP security compliance, and concurrent load resilience across 5CSE24 attendance and marksheet workflows.',
-           'Authentication, SRN Student/Faculty CRUD, 5CSE24 Attendance Engine, Result/SGPA Computation & Editing, PDF/Excel Reports, Notifications, Audit Logs.',
+           VALUES ('TP-5CSE10-01', 'Master QA Plan: 5CSE10 & Multi-Dept Attendance & Result System', '2.3',
+           'Verify functional accuracy, role isolation, calculation integrity, OWASP security compliance, and concurrent load resilience across 60-student (001-060) attendance and marksheet workflows.',
+           'Authentication, USN Student/Faculty CRUD, 5CSE10/ECE/EEE/ME Attendance Engine, Result/CGPA Computation & Editing, 60-Student Excel/PDF Export, Notifications, Audit Logs.',
            'Risk-based layered testing combining Unit, API Integration, Functional, Security, Regression, Performance, Usability, and UAT phases.',
            'Node.js 22 + Express REST API + SQLite (FK enabled) / Exported Python Flask + MySQL 8.0 + Pytest + Playwright',
-           'Database schema migrated with 5CSE24 SRN roster and 14 courses, all REST endpoints reachable, demo role accounts active.',
+           'Database schema migrated with 60 USN students (001-060) across CSE/ECE/EEE/ME and 5CSE10 courses, all REST endpoints reachable, demo role accounts active.',
            '100% critical test cases executed, zero open Critical defects, >= 85% automated pass rate, < 250ms p95 API latency.',
            'Active', ?)`
         )
@@ -459,13 +568,13 @@ export function seedDatabaseIfEmpty(): void {
       'INSERT INTO test_suites (test_plan_id, suite_code, name, testing_type, description, automation_tool) VALUES (?, ?, ?, ?, ?, ?)'
     );
     const suiteAuthId = Number(suiteStmt.run(tpId, 'TS-AUTH', 'Authentication & RBAC Suite', 'Security', 'Login, invalid password lockouts, JWT enforcement, and role boundaries.', 'In-App Runner / Pytest').lastInsertRowid);
-    const suiteStuId = Number(suiteStmt.run(tpId, 'TS-ACAD', 'SRN Student & Faculty Management Suite', 'Functional', 'SRN registration, duplicate SRN prevention, edit workflows, and bulk CSV import.', 'In-App Runner / Playwright').lastInsertRowid);
-    const suiteAttId = Number(suiteStmt.run(tpId, 'TS-ATT', 'Attendance Engine & Shortage Suite', 'Integration', '5CSE24 attendance marking, duplicate blocking, percentage math, and shortage detection.', 'In-App Runner / Pytest').lastInsertRowid);
-    const suiteResId = Number(suiteStmt.run(tpId, 'TS-RES', 'Result, Marksheet Edit & Grade Suite', 'Unit', 'Marks upper/lower bounds, marksheet editing, grade scale, and SGPA calculation.', 'In-App Runner / Pytest').lastInsertRowid);
-    const suiteSysId = Number(suiteStmt.run(tpId, 'TS-SYS', 'Reporting, API & Transaction Suite', 'System', 'PDF/Excel report generation, OpenAPI validation, and DB rollback safety.', 'In-App Runner / Postman').lastInsertRowid);
+    const suiteStuId = Number(suiteStmt.run(tpId, 'TS-ACAD', 'USN Student & Faculty Management Suite', 'Functional', 'USN registration (001-060), duplicate USN prevention, edit workflows, and bulk CSV/Excel import.', 'In-App Runner / Playwright').lastInsertRowid);
+    const suiteAttId = Number(suiteStmt.run(tpId, 'TS-ATT', 'Attendance Engine & Shortage Suite', 'Integration', '5CSE10 & multi-dept attendance marking, duplicate blocking, percentage math, and shortage detection.', 'In-App Runner / Pytest').lastInsertRowid);
+    const suiteResId = Number(suiteStmt.run(tpId, 'TS-RES', 'Result, Marksheet Edit & Grade Suite', 'Unit', 'Marks upper/lower bounds, marksheet editing, grade scale, and CGPA/SGPA calculation.', 'In-App Runner / Pytest').lastInsertRowid);
+    const suiteSysId = Number(suiteStmt.run(tpId, 'TS-SYS', 'Reporting, API & Transaction Suite', 'System', '60-student Excel/PDF export, OpenAPI validation, and DB rollback safety.', 'In-App Runner / Postman').lastInsertRowid);
     const suitePerfId = Number(suiteStmt.run(tpId, 'TS-PERF', 'Load & Regression Verification Suite', 'Performance', 'Concurrent HTTP throughput, p95 latency, and regression delta checks.', 'In-App Runner / Locust').lastInsertRowid);
 
-    // 17. Predefined 20 Test Cases (TC001..TC020) calibrated to 5CSE24 SRN & subjects
+    // 17. Predefined 20 Test Cases (TC001..TC020) calibrated to 60 USN students & 5CSE10 subjects
     const tcData = [
       {
         code: 'TC001', suiteId: suiteAuthId, req: 'REQ-AUTH-01',
@@ -491,55 +600,55 @@ export function seedDatabaseIfEmpty(): void {
       },
       {
         code: 'TC003', suiteId: suiteStuId, req: 'REQ-STU-01',
-        scenario: 'Verify SRN student registration & profile edit',
-        desc: 'Confirm Admin can register and edit a student preserving SRN formatting under section 5CSE24.',
-        pre: 'Logged in as Super Admin or Dept Admin; CSE department and 5CSE24 section exist.',
-        steps: '1. Open Students module -> Register Student or Edit row.\n2. Update student SRN/details.\n3. Submit form.',
-        input: 'student_uid="24SUUBECS1388", full_name="NUTHAN GOWDA S P", section=5CSE24',
-        expected: 'Student created/updated with exact SRN identifier and visible in student directory.',
-        actual: 'Student SRN record persisted cleanly.',
+        scenario: 'Verify USN student registration & profile edit',
+        desc: 'Confirm Admin can register and edit a student preserving USN formatting (001-060) under section 5CSE10.',
+        pre: 'Logged in as Super Admin or Dept Admin; CSE department and 5CSE10 section exist.',
+        steps: '1. Open Students module -> Register Student or Edit row.\n2. Update student USN/details.\n3. Submit form.',
+        input: 'student_uid="001", full_name="Rahul Kumar", section=5CSE10',
+        expected: 'Student created/updated with exact USN identifier and visible in student directory.',
+        actual: 'Student USN record persisted cleanly.',
         priority: 'High', type: 'Functional', status: 'Passed', execBy: 'Rohan Deshmukh', remarks: 'Passed during sprint 2.', auto: 1
       },
       {
         code: 'TC004', suiteId: suiteStuId, req: 'REQ-STU-02',
-        scenario: 'Verify duplicate SRN student validation',
-        desc: 'Verify database UNIQUE constraint and API validation block duplicate SRN (student_uid) creation.',
-        pre: 'Student SRN 24SUUBECS1388 already exists in students table.',
-        steps: '1. Attempt POST /api/v1/students with student_uid="24SUUBECS1388".\n2. Inspect response code and message.',
-        input: 'student_uid="24SUUBECS1388"',
-        expected: 'HTTP 409 Conflict returned with clear duplicate SRN validation error.',
+        scenario: 'Verify duplicate USN student validation',
+        desc: 'Verify database UNIQUE constraint and API validation block duplicate USN (student_uid) creation.',
+        pre: 'Student USN 001 already exists in students table.',
+        steps: '1. Attempt POST /api/v1/students with student_uid="001".\n2. Inspect response code and message.',
+        input: 'student_uid="001"',
+        expected: 'HTTP 409 Conflict returned with clear duplicate USN validation error.',
         actual: 'HTTP 409 returned; transaction rolled back cleanly.',
         priority: 'High', type: 'Integration', status: 'Passed', execBy: 'Rohan Deshmukh', remarks: 'Constraint enforced at API + DB level.', auto: 1
       },
       {
         code: 'TC005', suiteId: suiteStuId, req: 'REQ-FAC-01',
         scenario: 'Verify faculty registration & editing',
-        desc: 'Verify Administrator can register and edit 5CSE24 faculty profiles and subject allocations.',
+        desc: 'Verify Administrator can register and edit 5CSE10 faculty profiles and subject allocations.',
         pre: 'Logged in as Super Admin.',
         steps: '1. Navigate to Faculty -> Add or Edit Faculty.\n2. Update employee code, email, department, designation.\n3. Save.',
-        input: 'faculty="Preetheshnaatha S R", department=CSE, designation="Assistant Professor"',
-        expected: 'Faculty profile saved and selectable in 5CSE24 subject assignment dropdown.',
+        input: 'faculty="Shruthi V Kulkarni", department=CSE, designation="Assistant Professor"',
+        expected: 'Faculty profile saved and selectable in 5CSE10 subject assignment dropdown.',
         actual: '',
         priority: 'High', type: 'Functional', status: 'Not Executed', execBy: null, remarks: 'Scheduled for current QA cycle.', auto: 0
       },
       {
         code: 'TC006', suiteId: suiteAttId, req: 'REQ-ATT-01',
-        scenario: 'Verify 5CSE24 attendance entry',
-        desc: 'Confirm assigned faculty Preetheshnaatha S R can mark Present/Absent/Late/On Duty attendance for 24BECSE503.',
-        pre: 'Faculty Preetheshnaatha S R assigned to 24BECSE503 (ML) for 5CSE24.',
-        steps: '1. Sign in as Faculty.\n2. Open Attendance (above Students) -> Select 24BECSE503, 5CSE24, valid date.\n3. Mark statuses and save.',
-        input: 'subject=24BECSE503, section=5CSE24, date=2026-11-25, status=Present',
-        expected: 'Attendance saved and reflected immediately in SRN student attendance percentage.',
+        scenario: 'Verify 5CSE10 attendance entry',
+        desc: 'Confirm assigned faculty Shruthi V Kulkarni can mark Present/Absent/Late/On Duty attendance for 24BECSE503.',
+        pre: 'Faculty Shruthi V Kulkarni assigned to 24BECSE503 (ML) for 5CSE10.',
+        steps: '1. Sign in as Faculty.\n2. Open Attendance -> Select 24BECSE503, 5CSE10, valid date.\n3. Mark statuses and save.',
+        input: 'subject=24BECSE503, section=5CSE10, date=2026-11-25, status=Present',
+        expected: 'Attendance saved and reflected immediately in USN student attendance percentage.',
         actual: 'Attendance rows inserted and audit entry recorded.',
         priority: 'Critical', type: 'Functional', status: 'Passed', execBy: 'Rohan Deshmukh', remarks: 'Verified with live DB.', auto: 1
       },
       {
         code: 'TC007', suiteId: suiteAttId, req: 'REQ-ATT-02',
         scenario: 'Verify duplicate attendance prevention',
-        desc: 'Ensure system blocks marking duplicate attendance for the same SRN student, subject, and date.',
-        pre: 'Attendance already exists for 24SUUBECS1388 in 24BECSE503 on 2026-11-23.',
+        desc: 'Ensure system blocks marking duplicate attendance for the same USN student, subject, and date.',
+        pre: 'Attendance already exists for USN 001 in 24BECSE503 on 2026-11-23.',
         steps: '1. Submit duplicate POST /api/v1/attendance for same student, subject, and date.\n2. Verify rejection.',
-        input: 'srn=24SUUBECS1388, subject=24BECSE503, attendance_date=2026-11-23',
+        input: 'usn=001, subject=24BECSE503, attendance_date=2026-11-23',
         expected: 'HTTP 409 Conflict returned preventing duplicate attendance record.',
         actual: 'HTTP 409 returned; composite UNIQUE(student_id, subject_id, attendance_date) protected data.',
         priority: 'Critical', type: 'Integration', status: 'Passed', execBy: 'Rohan Deshmukh', remarks: 'Confirmed via automated test.', auto: 1
@@ -559,10 +668,10 @@ export function seedDatabaseIfEmpty(): void {
         code: 'TC009', suiteId: suiteAttId, req: 'REQ-ATT-04',
         scenario: 'Verify attendance shortage identification',
         desc: 'Ensure students below configurable minimum threshold (75%) appear in Shortage Alerts and receive notifications.',
-        pre: 'Student 24SUUBECS1390 has <75% attendance in 5CSE24.',
-        steps: '1. Open Attendance Shortage report.\n2. Check 24SUUBECS1390 percentage and status.',
-        input: 'threshold=75%, srn=24SUUBECS1390',
-        expected: '24SUUBECS1390 flagged as Shortage (<75%) with exact deficit classes.',
+        pre: 'Student USN 003 (Arjun Reddy) has <75% attendance in 5CSE10.',
+        steps: '1. Open Attendance Shortage report.\n2. Check USN 003 percentage and status.',
+        input: 'threshold=75%, usn=003',
+        expected: 'USN 003 flagged as Shortage (<75%) with exact deficit classes.',
         actual: 'Flagged at 55.0% in shortage table; retest queued for notification trigger.',
         priority: 'High', type: 'Functional', status: 'Retest Required', execBy: 'Rohan Deshmukh', remarks: 'Linked to DEF-002 retest.', auto: 1
       },
@@ -613,8 +722,8 @@ export function seedDatabaseIfEmpty(): void {
       {
         code: 'TC014', suiteId: suiteAuthId, req: 'REQ-SEC-01',
         scenario: 'Verify student result access permissions',
-        desc: 'Ensure authenticated Student (24SUUBECS1388) can only view their own published results and receives 403 for other SRNs.',
-        pre: 'Signed in as Student 24SUUBECS1388.',
+        desc: 'Ensure authenticated Student (USN 001 Rahul Kumar) can only view their own published results and receives 403 for other USNs.',
+        pre: 'Signed in as Student USN 001.',
         steps: '1. Request GET /api/v1/results?studentId=2 (another student).\n2. Verify access control.',
         input: 'role=student, requestedStudentId=2',
         expected: 'HTTP 403 Forbidden returned; private academic data not leaked.',
@@ -624,9 +733,9 @@ export function seedDatabaseIfEmpty(): void {
       {
         code: 'TC015', suiteId: suiteAuthId, req: 'REQ-SEC-02',
         scenario: 'Verify unauthorized faculty access',
-        desc: 'Verify Faculty cannot enter attendance or marks for a subject not assigned to them (e.g. Preetheshnaatha S R -> 24BECSE501).',
-        pre: 'Faculty Preetheshnaatha S R is assigned to 24BECSE503, NOT 24BECSE501.',
-        steps: '1. Sign in as Preetheshnaatha S R.\n2. Attempt POST /api/v1/attendance for subject 24BECSE501.\n3. Verify rejection.',
+        desc: 'Verify Faculty cannot enter attendance or marks for a subject not assigned to them (e.g. Shruthi V Kulkarni -> 24BECSE501).',
+        pre: 'Faculty Shruthi V Kulkarni is assigned to 24BECSE503, NOT 24BECSE501.',
+        steps: '1. Sign in as Shruthi V Kulkarni.\n2. Attempt POST /api/v1/attendance for subject 24BECSE501.\n3. Verify rejection.',
         input: 'faculty=FAC5CSE03, subject=24BECSE501',
         expected: 'HTTP 403 Forbidden preventing unauthorized subject modification.',
         actual: 'HTTP 403 Forbidden returned with assignment error.',
@@ -656,12 +765,12 @@ export function seedDatabaseIfEmpty(): void {
       },
       {
         code: 'TC018', suiteId: suiteSysId, req: 'REQ-REP-03',
-        scenario: 'Verify Excel export',
-        desc: 'Confirm downloading Excel (.xlsx) report exports structured multi-sheet workbook with tabular values.',
-        pre: 'Data exists in attendance/results/test_cases.',
-        steps: '1. Click Export Excel on Attendance or Test Reports.\n2. Open .xlsx file.',
-        input: 'format=XLSX, module=Attendance',
-        expected: 'Valid .xlsx workbook downloaded with formatted columns and exact database values.',
+        scenario: 'Verify 60-student Excel export',
+        desc: 'Confirm downloading Excel (.xlsx) workbook exports all 60 student records with Attendance, Internal Marks, and CGPA.',
+        pre: 'All 60 students (001-060) with attendance and results exist in database.',
+        steps: '1. Click Export Excel (60 Students) on Students page.\n2. Open .xlsx file.',
+        input: 'format=XLSX, module=Students',
+        expected: 'Valid .xlsx workbook downloaded with formatted columns and all 60 student rows.',
         actual: 'Blocked pending verification of multi-sheet column widths on large datasets.',
         priority: 'Medium', type: 'Acceptance', status: 'Blocked', execBy: 'Rohan Deshmukh', remarks: 'Awaiting large batch dataset fixture.', auto: 0
       },
@@ -681,8 +790,8 @@ export function seedDatabaseIfEmpty(): void {
         scenario: 'Verify database transaction handling',
         desc: 'Verify bulk student import or bulk attendance entry rolls back atomically if any row violates constraints.',
         pre: 'SQLite WAL mode and foreign keys enabled.',
-        steps: '1. Submit bulk batch containing valid row and duplicate SRN row.\n2. Verify partial writes do not persist.',
-        input: 'batch=[valid1, duplicate_srn]',
+        steps: '1. Submit bulk batch containing valid row and duplicate USN row.\n2. Verify partial writes do not persist.',
+        input: 'batch=[valid1, duplicate_usn]',
         expected: 'Entire transaction rolls back; student count remains unchanged.',
         actual: '',
         priority: 'Critical', type: 'System', status: 'Not Executed', execBy: null, remarks: 'Ready for automated transaction test.', auto: 1
@@ -715,8 +824,8 @@ export function seedDatabaseIfEmpty(): void {
     const historySeed: Array<[string, number, string, string, string, string, number, number, string]> = [
       ['TC001', suiteAuthId, 'BATCH-001', 'Automated', 'Passed', 'JWT returned', 38.4, 86.2, '-6 days'],
       ['TC002', suiteAuthId, 'BATCH-001', 'Automated', 'Passed', '401 rejected', 24.1, 86.2, '-6 days'],
-      ['TC003', suiteStuId, 'BATCH-001', 'Manual', 'Passed', '5CSE24 SRN student saved', 112.0, 86.2, '-5 days'],
-      ['TC004', suiteStuId, 'BATCH-002', 'Automated', 'Passed', '409 duplicate SRN caught', 19.5, 87.5, '-5 days'],
+      ['TC003', suiteStuId, 'BATCH-001', 'Manual', 'Passed', '5CSE10 USN student saved', 112.0, 86.2, '-5 days'],
+      ['TC004', suiteStuId, 'BATCH-002', 'Automated', 'Passed', '409 duplicate USN caught', 19.5, 87.5, '-5 days'],
       ['TC006', suiteAttId, 'BATCH-002', 'Manual', 'Passed', '24BECSE503 attendance saved', 94.2, 87.5, '-4 days'],
       ['TC007', suiteAttId, 'BATCH-002', 'Automated', 'Passed', 'Duplicate blocked', 21.8, 87.5, '-4 days'],
       ['TC008', suiteAttId, 'BATCH-003', 'Automated', 'Passed', '75.00% verified', 4.2, 89.1, '-3 days'],
@@ -767,7 +876,7 @@ export function seedDatabaseIfEmpty(): void {
       defStmt.run(
         'DEF-002', tcIdMap.get('TC009'), failedExec09Id,
         'Attendance shortage alert notification not emitted immediately on edit',
-        'Updating an attendance record from Present to Absent that drops a 5CSE24 student below 75% did not immediately generate an in-app shortage notification.',
+        'Updating an attendance record from Present to Absent that drops a 5CSE10 student below 75% did not immediately generate an in-app shortage notification.',
         '1. Locate student at 75%.\n2. Edit latest attendance to Absent.\n3. Check Notifications center.',
         'Shortage notification generated synchronously inside attendance transaction.',
         'Notification appeared only after manual refresh job.',
@@ -811,29 +920,29 @@ export function seedDatabaseIfEmpty(): void {
 
     db.prepare(
       'INSERT INTO defect_comments (defect_id, author_name, author_role, comment) VALUES (?, ?, ?, ?)'
-    ).run(def1Id, 'Rohan Deshmukh', 'Software Tester', 'Reproduced on 5CSE24 Mid-Term exam fixture. Attaching failing assertion from TC013.');
+    ).run(def1Id, 'Rohan Deshmukh', 'Software Tester', 'Reproduced on Semester V Mid-Term exam fixture. Attaching failing assertion from TC013.');
     db.prepare(
       'INSERT INTO defect_comments (defect_id, author_name, author_role, comment) VALUES (?, ?, ?, ?)'
-    ).run(def2Id, 'Preetheshnaatha S R', 'Faculty', 'Confirmed shortage check now triggers immediately after marking Absent.');
+    ).run(def2Id, 'Shruthi V Kulkarni', 'Faculty', 'Confirmed shortage check now triggers immediately after marking Absent.');
 
     // 20. Notifications
     const notifStmt = db.prepare(
       'INSERT INTO notifications (user_id, role_target, category, title, message, is_read) VALUES (?, ?, ?, ?, ?, 0)'
     );
-    notifStmt.run(studentUserId1, 'student', 'Result', '5CSE24 Mid-Term Results Published', 'Official Mid-Term marksheets for SRN 24SUUBECS1388 have been published.');
-    notifStmt.run(null, 'dept_admin', 'Attendance', 'Attendance Shortage Alert: 5CSE24 Students Below 75%', 'SRNs 24SUUBECS1390, 24SUUBECS1394, and 24SUUBECS1404 are currently below the 75% minimum attendance threshold.');
+    notifStmt.run(studentUserId1, 'student', 'Result', 'Semester V Mid-Term Results Published', 'Official Mid-Term marksheets for USN 001 (Rahul Kumar) have been published.');
+    notifStmt.run(null, 'dept_admin', 'Attendance', 'Attendance Shortage Alert: Semester V Students Below 75%', 'USNs 003 (Arjun Reddy), 006 (Ananya Rao), 015 (Harish B), and 025 (Sanjay N) are currently below the 75% minimum attendance threshold.');
     notifStmt.run(testerUserId, 'tester', 'TestFailure', 'Test Case TC013 Failed', 'Automated regression check TC013 failed on custom exam passing threshold; Defect DEF-001 opened.');
     notifStmt.run(testerUserId, 'tester', 'Defect', 'Defect DEF-002 Ready for Retest', 'Attendance shortage synchronous alert fix has been deployed and moved to Retest.');
-    notifStmt.run(null, null, 'Announcement', '5CSE24 End-Semester Examination Schedule Released', 'End-Semester Final Examinations begin December 5, 2026. Faculty must finalize internal marks before December 1.');
+    notifStmt.run(null, null, 'Announcement', '5CSE10 & Semester V End-Semester Examination Schedule Released', 'End-Semester Final Examinations begin December 5, 2026. Faculty must finalize internal marks before December 1.');
 
     // 21. Audit Logs
     const auditStmt = db.prepare(
       `INSERT INTO audit_logs (user_id, actor_email, actor_role, action, entity_type, entity_id, details, status, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now', ?))`
     );
-    auditStmt.run(superAdminId, 'admin@arms-qa.edu', 'super_admin', 'SYSTEM_SEED', 'database', '5CSE24', 'Loaded 5CSE24 Semester V timetable, 18 faculty, and 57 SRN students', 'Success', '-6 days');
-    auditStmt.run(facultyUserId1, 'faculty@arms-qa.edu', 'faculty', 'MARK_ATTENDANCE', 'attendance', '24BECSE503', 'Recorded 5CSE24 Machine Learning attendance batch', 'Success', '-2 days');
-    auditStmt.run(superAdminId, 'admin@arms-qa.edu', 'super_admin', 'PUBLISH_RESULTS', 'examinations', String(exam1Id), 'Approved and published 5CSE24 Mid-Term Assessment results', 'Success', '-1 days');
+    auditStmt.run(superAdminId, 'admin@arms-qa.edu', 'super_admin', 'SYSTEM_SEED', 'database', '5CSE10', 'Loaded 5CSE10 Semester V timetable, 4 departments (CSE/ECE/EEE/ME), and 60 USN students (001-060)', 'Success', '-6 days');
+    auditStmt.run(facultyUserId1, 'faculty@arms-qa.edu', 'faculty', 'MARK_ATTENDANCE', 'attendance', '24BECSE503', 'Recorded 5CSE10 Machine Learning attendance batch', 'Success', '-2 days');
+    auditStmt.run(superAdminId, 'admin@arms-qa.edu', 'super_admin', 'PUBLISH_RESULTS', 'examinations', String(exam1Id), 'Approved and published Semester V Mid-Term Assessment results for 60 students', 'Success', '-1 days');
     auditStmt.run(testerUserId, 'tester@arms-qa.edu', 'tester', 'EXECUTE_SUITE', 'test_suites', 'BATCH-005', 'Executed automated security & API suite (7 tests)', 'Success', '-4 hours');
 
     // 22. Academic Settings & Calendar
@@ -844,8 +953,8 @@ export function seedDatabaseIfEmpty(): void {
     setStmt.run('allow_negative_marks', 'false', 'Whether negative marking is permitted during marks entry');
 
     const calStmt = db.prepare('INSERT INTO academic_calendar (title, event_type, event_date, description) VALUES (?, ?, ?, ?)');
-    calStmt.run('5CSE24 Semester V Commencement', 'Semester', '2026-08-01', 'Classes begin for Semester V (Section 5CSE24 · Advisor: Preetheshnaatha S R).');
-    calStmt.run('Mid-Term Assessment Window', 'Examination', '2026-10-12', 'Mid-Term assessments across all 5CSE24 theory & lab courses.');
+    calStmt.run('5CSE10 & Sem V Commencement', 'Semester', '2026-08-01', 'Classes begin for 3rd Year · Semester V (Section 5CSE10 · Class Advisor: Anuradha B).');
+    calStmt.run('Mid-Term Assessment Window', 'Examination', '2026-10-12', 'Mid-Term assessments across CSE (5CSE10), ECE, EEE, and ME Semester V courses.');
     calStmt.run('QA Regression & Security Audit Freeze', 'QA Milestone', '2026-11-28', 'Complete automated Pytest, Playwright, and OWASP verification.');
     calStmt.run('End-Semester Final Examinations', 'Examination', '2026-12-05', 'Final theory and practical examinations for Semester V.');
   });

@@ -114,7 +114,7 @@ export function FacultyPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Faculty Management</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {facultyList.length} registered 5CSE24 faculty members · Course allocations &amp; advisor profiles
+            {facultyList.length} registered 5CSE10 &amp; Semester V faculty members · Course allocations &amp; advisor profiles
           </p>
         </div>
         {canEdit && (
