@@ -1,0 +1,8 @@
+{
+  "name": "Testing an Attendance and Result Management System",
+  "description": "Full-stack Academic Attendance & Result Management System with an integrated Software Testing, Automated Verification, Defect Tracking, and Quality Assurance Platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
